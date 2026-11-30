@@ -2,7 +2,7 @@
 import numpy as np
 import ezdxf
 from drawing_common import Sheet, DrawingSlicer, heading, block_layer, hull_deck, model_cut, SCOPE
-from template_common import TEMPLATES, style_sheet, rectangle, title_block
+from template_common import TEMPLATES, style_sheet, drawing_title
 
 
 def reference_paths(ctx,template):
@@ -11,7 +11,13 @@ def reference_paths(ctx,template):
     paths={name:[] for name in settings['views']}
     for entity in doc.modelspace().query('LWPOLYLINE'):
         view,color=entity.dxf.layer.rsplit('_',1)
-        paths[view].append((np.array(entity.get_points('xy')),f'REF_{color}'))
+        points = np.array(entity.get_points('xy'))
+        if view == 'accommodation':
+            left, right = settings['accommodation_x_bounds']
+            x = points[:,0]
+            if x.max() < left or x.min() > right:
+                continue
+        paths[view].append((points,f'REF_{color}'))
     return paths
 
 
@@ -39,13 +45,13 @@ def draw_reference(sheet,ctx,template,paths,view,offset):
 
 
 def draw_general_arrangement(sheet_class,slice_class,ctx,template,tank_z):
-    dims=ctx.data[2]['dimensions'];beam=dims['beam_m'];depth=dims['depth_m']
+    dims=ctx.data[2]['dimensions'];beam=dims['beam_m']
     settings=template['general_arrangement']
-    scale=max(*ctx.data[2]['scale_xyz'],dims['loa_m']/ctx.data[1]['dimensions']['loa_m']);h=.72*scale
+    scale=max(*ctx.data[2]['scale_xyz'],dims['loa_m']/ctx.data[1]['dimensions']['loa_m']);h=.91*scale
     sheet=sheet_class(h*.65);style_sheet(sheet,template)
-    rectangle(sheet,np.array(settings['frame'])*scale)
     frame=np.array(settings['frame'])*scale
-    rectangle(sheet,frame+[1.5*scale,1.5*scale,-1.5*scale,-1.5*scale],'REF_6')
+    drawing_title(sheet, frame, ctx.config.get('name', ctx.case_dir.name), '总布置图', h)
+    left=frame[0]+4*h
     paths=reference_paths(ctx,template)
     profile=np.array(settings['profile_origin'])*scale
     accommodation=np.array(settings['accommodation_origin'])*scale
@@ -53,9 +59,10 @@ def draw_general_arrangement(sheet_class,slice_class,ctx,template,tank_z):
     tank_at=np.array(settings['tank_origin'])*scale
     for view,offset in [('profile',profile),('accommodation',accommodation),('deck',deck_at)]:
         draw_reference(sheet,ctx,template,paths,view,offset)
-    for item in settings['labels']:
-        at=np.array(item['at'])*np.array(ctx.data[2]['scale_xyz'][:2])+accommodation
-        sheet.text(item['text'],at,item['height']*scale,layer='REF_2')
+    sx,sy,_=ctx.data[2]['scale_xyz']
+    for label,x in settings['accommodation_labels']:
+        at=accommodation+[x*sx,-2.9*sy]
+        sheet.text(label,at,h*.86,centered=True)
     model_cut(sheet,slice_class,ctx,1,0,profile,h)
     deck=hull_deck(ctx)
     outline=np.vstack([deck[:,:2],deck[::-1,:2]*[1,-1]])
@@ -66,22 +73,16 @@ def draw_general_arrangement(sheet_class,slice_class,ctx,template,tank_z):
     for block in ctx.data[2]['compartments']:
         if block['category']=='cargo':
             mid=(block['start_m']+block['end_m'])/2
-            sheet.text(block['id'],(mid,deck_at[1]),h,centered=True,layer='CARGO')
+            sheet.text(block['id'],(mid,deck_at[1]-beam/2-3.3*h),h*.82,centered=True,layer='CARGO')
     model_cut(sheet,slice_class,ctx,2,tank_z,tank_at,h)
-    sheet.text('总布置图 / GENERAL ARRANGEMENT',(-5*scale,65*scale),h*2)
-    sheet.text('侧视及中纵剖面：甲板室、起货设备参考母型',(-4*scale,59*scale),h)
-    sheet.text('居住甲板及机舱平台参考布置', (28*scale,-6*scale),h)
-    sheet.text('上甲板布置 / UPPER DECK',(-4*scale,deck_at[1]+beam/2+3*scale),h*1.2)
+    sheet.text('侧视及中纵剖面',(left,profile[1]+53*scale),h*1.1)
+    sheet.text('居住甲板及机舱平台参考布置', (left,accommodation[1]+1.5*scale),h*1.1)
+    sheet.text('上甲板布置',(left,deck_at[1]+beam/2+3*scale),h*1.1)
     tank_label = '内底以上水平剖面' if tank_z > ctx.data[2]['layout']['double_bottom_m'] else '水平剖面'
-    sheet.text(f'{tank_label} Z={tank_z:.3f} m',(-4*scale,tank_at[1]+beam/2+3*scale),h*1.2)
-    x,y=187*scale,56*scale
-    sheet.text(ctx.config.get('name',ctx.case_dir.name),(x,y),h*1.3)
-    for i,(key,label) in enumerate([('lbp_m','LBP'),('loa_m','LOA'),('beam_m','B'),('depth_m','D'),('design_draft_m','T')]):
-        sheet.text(f'{label} = {dims[key]:.3f} m',(x,y-(i+1)*2.2*scale),h)
-    sheet.dimension((0,0),(dims['lbp_m'],0),-2.4*scale,'LBP = <>',unit='mm')
-    sheet.text('舱壁及分舱边界按当前模型更新；甲板室、设备和居住舱室为母型参考布置。',(-5*scale,-121*scale),h*.8)
-    sheet.text('参考布置不写回静水力、舱容和结构质量模型。模型空间1:1，标注单位mm。',(-5*scale,-124*scale),h*.8)
-    title_block(sheet,np.array(settings['title_block'])*scale,ctx.config.get('name',ctx.case_dir.name),'总布置图','FSGY-13-03')
+    sheet.text(f'{tank_label}  Z={tank_z*1000:.0f} mm',(left,tank_at[1]+beam/2+4.5*scale),h*1.1)
+    sheet.dimension(profile,profile+[dims['lbp_m'],0],profile[1]-2.9*scale,'LBP = <>',unit='mm')
+    sheet.text('甲板室、起货设备及居住布置参考母型。平面图上方为左舷。',
+               (left,frame[1]+3*scale),h*.83)
     sheet.save(ctx.output(13)/'general_arrangement')
 
 

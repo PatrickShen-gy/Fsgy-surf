@@ -152,12 +152,23 @@ def selected_stages(config):
     return sorted(selected, key=lambda number: (number == 12, number))
 
 
-def run_case(path, force=False, tasks=None):
+def run_case(path, force=False, tasks=None, loading_cases=None):
     config, config_path = load_case(path)
     if tasks is not None:
         if not tasks or any(task not in TASKS for task in tasks):
             raise ValueError(f'Unknown task; choose from {list(TASKS)}')
         config['tasks'] = tasks
+    if loading_cases is not None:
+        loading = config.get('loading')
+        if not loading:
+            raise ValueError('该算例未配置装载工况。')
+        available = {case['case_id']: case for case in loading['cases']}
+        requested = list(dict.fromkeys(loading_cases))
+        unknown = [ident for ident in requested if ident not in available]
+        if unknown or not requested:
+            invalid = ', '.join(unknown) or '空'
+            raise ValueError(f'工况编号无效（{invalid}）。可选编号为 {", ".join(available)}')
+        loading['cases'] = [available[ident] for ident in requested]
     selected = selected_stages(config)
     ctx = Context(config, config_path)
     signatures = {}
@@ -208,6 +219,7 @@ def run_case(path, force=False, tasks=None):
                                     elapsed_seconds=round(time.perf_counter() - started, 3)))
     save_json(ctx.result_root / 'run.json', dict(name=config.get('name', config_path.parent.name),
               config_file=str(config_path), stages=ctx.run_records,
+              loading_cases=[case['case_id'] for case in ctx.data.get(6, {}).get('cases', [])],
               outputs={str(n): data for n, data in ctx.data.items() if n != 1}))
     print(f'Results: {ctx.result_root}', flush=True)
     return ctx

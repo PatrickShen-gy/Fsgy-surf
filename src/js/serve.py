@@ -30,7 +30,7 @@ STATIC_FILES = {
     '/styles.css': WEB / 'styles.css',
     '/app.mjs': WEB / 'app.mjs',
     '/case-model.mjs': WEB / 'case-model.mjs',
-    '/logo.png': WEB.parent / '深蓝船艏与橙色弧线标志.png',
+    '/logo.png': WEB / 'assets' / '深蓝船艏与橙色弧线标志.png',
 }
 DRAWING_ROLES = ('lines', 'general_arrangement', 'typical_section')
 RUN_ID = re.compile(r'[0-9a-f]{32}')

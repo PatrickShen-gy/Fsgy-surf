@@ -4,7 +4,7 @@ from shapely.geometry import LineString, box
 from fsgy_surf.io.files import write_csv
 from fsgy_surf.config.design import longitudinal_x
 from drawing_common import Sheet, heading, line_parts
-from template_common import points_of, style_sheet, rectangle, title_block, leader
+from template_common import points_of, style_sheet, drawing_title, leader
 
 
 def half_width(section, z):
@@ -51,15 +51,16 @@ def offsets_table(sheet, ctx, template, body, stations, names, scale):
     levels = np.r_[np.arange(1,10)*dimensions['depth_m']/14.6,
                    dimensions['design_draft_m'], np.arange(11,15)*dimensions['depth_m']/14.6]
     headers = ['ST.NO.', 'X', 'F.O.B.']+[f'{z*1000:.0f}' for z in levels]+['DECK Y', 'CL Z', 'DECK Z']
-    col_width, row_height = width/len(headers), height/(len(stations)+2)
+    col_width, row_height = width/len(headers), height/(len(stations)+1)
     bottom = top-height
     for i in range(len(headers)+1):
-        sheet.polyline([(x0+i*col_width,bottom), (x0+i*col_width,top)], 'REF_4')
-    for i in range(len(stations)+3):
+        sheet.polyline([(x0+i*col_width,bottom), (x0+i*col_width,top)], 'GRID')
+    for i in range(len(stations)+2):
         y = top-i*row_height
-        sheet.polyline([(x0,y), (x0+width,y)], 'REF_7')
-    sheet.text('型值表 / OFFSETS  (mm)', (x0+width/2,top+row_height), row_height*.75, centered=True)
-    sheet.text('水线列为半宽；CL Z、DECK Z 为基线以上高度', (x0, bottom-row_height*1.5), row_height*.55)
+        sheet.polyline([(x0,y), (x0+width,y)], 'GRID')
+    sheet.text('型值表 / mm', (x0,top+1.4*scale), .72*scale)
+    sheet.text('水线列为半宽，CL Z 和 DECK Z 为基线以上高度。',
+               (x0, bottom-scale), .41*scale)
     all_rows = [headers]
     output = []
     for name, x in zip(names, stations):
@@ -76,8 +77,8 @@ def offsets_table(sheet, ctx, template, body, stations, names, scale):
             deck_half_breadth_m=deck_y, centerline_height_m=center_z, deck_height_m=deck_z))
     for i, row in enumerate(all_rows):
         for j, value in enumerate(row):
-            size = min(row_height*.60, col_width/(max(len(value),1)*.72))
-            sheet.text(value, (x0+(j+.5)*col_width,top-(i+1.25)*row_height), size, centered=True)
+            size = min(row_height*.62, col_width/(max(len(value),1)*.72))
+            sheet.text(value, (x0+(j+.5)*col_width,top-(i+.82)*row_height), size, centered=True)
     write_csv(ctx.output(13)/'offsets.csv', output)
 
 
@@ -102,8 +103,7 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
     plan = np.array(settings['plan_origin'])*scale
     body_at = np.array(settings['body_origin'])*scale
     frame = np.array(settings['frame'])*scale
-    rectangle(sheet, frame)
-    rectangle(sheet, frame+[1.8*scale,1.8*scale,-1.8*scale,-1.8*scale], 'REF_6')
+    drawing_title(sheet, frame, ctx.config.get('name', ctx.case_dir.name), '型线图', h)
     names = station_names(ctx, stations)
     body_labels = []
     for index, (x, name) in enumerate(zip(stations, names)):
@@ -126,28 +126,36 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
     grid_z = np.unique(np.r_[np.arange(0,zmax,depth/14.6), depth,
                              dimensions['design_draft_m'], dimensions['scantling_draft_m']])
     for z in grid_z[grid_z<=zmax]:
-        special = np.isclose(z, dimensions['design_draft_m']) or np.isclose(z,dimensions['scantling_draft_m'])
+        special = np.isclose(z, dimensions['design_draft_m']) or np.isclose(z, dimensions['scantling_draft_m'])
         layer = 'REF_1' if special else 'GRID'
         sheet.polyline(np.array([(xmin,z),(xmax,z)])+profile,layer)
         sheet.polyline(np.array([(-beam/2-1,z),(beam/2+1,z)])+body_at,layer)
-        sheet.text(f'WL{z*1000:.0f}', profile+[xmin-2.8*scale,z], small, centered=True)
-        if abs(z/(depth/14.6)-round(z/(depth/14.6)))<1e-6 and round(z/(depth/14.6))%2==1:
-            sheet.text(f'WL{z*1000:.0f}',body_at+[beam/2+1.5*scale,z],small,layer='ANNOTATION')
+        level = z/(depth/14.6)
+        if np.isclose(level, round(level)) and round(level)%2 == 0:
+            label = 'BL' if z == 0 else f'{z*1000:.0f}'
+            sheet.text(label, profile+[xmin-1.7*scale,z], small, centered=True)
+            sheet.text(label, body_at+[beam/2+1.5*scale,z], small)
+    for key, label, shift in [('design_draft_m', 'T', -.65), ('scantling_draft_m', 'Ts', .45)]:
+        z = dimensions[key]
+        leader(sheet, profile+[xmin+2*scale,z], profile+[xmin+6*scale,z+shift*scale],
+               f'{label} {z*1000:.0f}', small)
     for i, y in enumerate(buttocks):
         layer = sheet.curve_layer(f'BT_{i:02d}_Y_{y:.3f}_m','BUTTOCKS')
         sheet.curves(buttock.section(y).boundary,profile,layer)
         sheet.polyline(np.array([(xmin,y),(xmax,y)])+plan,'GRID')
         for sign in (-1,1):
             sheet.polyline(np.array([(sign*y,0),(sign*y,zmax)])+body_at,'GRID')
+        sheet.text(f'{y*1000:.0f}', body_at+[y,zmax+.42*scale], small, centered=True)
     for i,z in enumerate(waterlines):
         layer = sheet.curve_layer(f'WL_{i:02d}_Z_{z:.3f}_m','WATERLINES')
         curve = water.section(z).boundary.intersection(box(xmin-1,0,xmax+1,beam))
         sheet.curves(curve,plan,layer)
-        label_x=lbp*.1+i*1.5*scale
+        label_x=xmin+(i+1)*(xmax-xmin)/(len(waterlines)+1)
         hits=points_of(water.section(z).intersection(LineString([(label_x,-beam),(label_x,beam)])))
         if hits:
             label_y=max(p[1] for p in hits)
-            sheet.text(f'WL{z*1000:.0f}',plan+[label_x,label_y+.18*scale],small*1.05,layer='ANNOTATION')
+            leader(sheet,plan+[label_x,label_y],plan+[label_x,beam/2+.65*scale],
+                   f'{z*1000:.0f}',small)
     sheet.curves(buttock.section(0).boundary,profile,'HULL')
     ring_x = ctx.geometry()['ring_x']
     n = len(vertices)//len(ring_x)
@@ -168,38 +176,24 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
         leader(sheet,anchor,elbow,label,h*.8)
     anchor=deck[len(deck)//2,[0,2]]+profile
     leader(sheet,anchor,anchor+[9*scale,1.1*scale],'上甲板边线',h*.9)
-    plan_anchor=deck[len(deck)//2,:2]+plan
-    leader(sheet,plan_anchor,plan_anchor+[9*scale,1.0*scale],'上甲板边线',h*.9)
     for offset in (profile,plan):
         sheet.polyline(np.array([(xmin,0),(xmax,0)])+offset,'CENTER')
     sheet.polyline(np.array([(0,-1),(0,zmax+1)])+body_at,'CENTER')
-    sheet.text('横剖线图 / BODY PLAN', body_at+[-beam/2,zmax+.6*scale],h)
-    sheet.text('艉部在左 / 艏部在右', body_at+[-beam/2,-1.6*scale],small*1.2)
-    sheet.text('纵剖线图 / SHEER PLAN', profile+[lbp*.42,zmax+.6*scale],h)
-    sheet.text('半宽水线图 / HALF BREADTH PLAN', plan+[xmin,-2.4*scale],h)
-    sheet.dimension(profile+[0,0],profile+[lbp,0],profile[1]-1.5*scale,'LBP = <>',unit='mm')
+    sheet.text('横剖线图', (body_at[0]-beam/2, (settings['table_origin'][1]+1.4)*scale), h)
+    sheet.text('艉站', body_at+[-beam/4,-1.5*scale], small*1.4, centered=True)
+    sheet.text('艏站', body_at+[beam/4,-1.5*scale], small*1.4, centered=True)
+    sheet.text('纵剖线图', profile+[xmin,zmax+1.5*scale], h)
+    sheet.text('半宽水线图 / 标注为水线高度 mm', plan+[xmin,beam/2+3.2*scale], h)
+    sheet.dimension(profile+[0,0],profile+[lbp,0],profile[1]-2.6*scale,'LBP = <>',unit='mm')
     offsets_table(sheet,ctx,template,body,stations,names,scale)
     x,y = np.array(settings['particulars_origin'])*scale
-    sheet.text('主要尺度 / MAIN PARTICULARS',(x,y),h*1.1)
-    for i,(key,label) in enumerate([('loa_m','LENGTH O.A.'),('lbp_m','LENGTH B.P.'),('beam_m','BREADTH MLD.'),
-                                  ('depth_m','DEPTH MLD.'),('design_draft_m','DESIGN DRAFT'),('scantling_draft_m','SCANTLING DRAFT')]):
-        sheet.text(f'{label:18s} {dimensions[key]:.3f} m',(x,y-(i+1)*1.3*scale),h*.8)
-    for i,(key,label,unit,decimals) in enumerate([
-        ('displacement_t','Delta(Ts)','t',2),('lightweight_t','LW0','t',2),
-        ('deadweight_t','DW(Ts)','t',2),('block_coefficient','Cb(Ts)','',4)]):
-        row=next(r for r in ctx.principal_particulars['rows'] if r['parameter']==key)
-        given='-' if row['input_value'] is None else f'{row["input_value"]:.{decimals}f}'
-        actual='-' if row['calculated_value'] is None else f'{row["calculated_value"]:.{decimals}f}'
-        sheet.text(f'{label} {given} / {actual} {unit}',(x,y-(i+7)*1.3*scale),h*.75)
-    sheet.text('性能列：设计输入 / 复算或采用值',(x,y-11.5*1.3*scale),h*.72)
-    sheet.text('纵剖半宽 Y / mm：'+', '.join(f'{v*1000:.0f}' for v in buttocks),(110*scale,25*scale),h*.75)
-    sheet.text('水线高度 Z / mm：'+', '.join(f'{v*1000:.0f}' for v in waterlines[:8]),(110*scale,23*scale),h*.75)
-    sheet.text('续：'+', '.join(f'{v*1000:.0f}' for v in waterlines[8:]),(110*scale,21*scale),h*.75)
-    sheet.text('说明：型值和型线由目标船计算网格生成，图框与版式参考母型图。',(-5*scale,-27*scale),h*.9)
-    sheet.text('船体型线取02网格；艏艉楼及舷墙边线参考母型型值表，不计入静水力。',(-5*scale,-29*scale),h*.9)
-    sheet.text('型值表及尺寸单位mm；CSV坐标单位m；模型空间1:1。',(-5*scale,-31*scale),h*.9)
-    title_block(sheet,np.array(settings['title_block'])*scale,ctx.config.get('name',ctx.case_dir.name),
-                '型线图 / LINES PLAN','FSGY-13-01')
+    sheet.text('主要尺度 / mm',(x,y),h)
+    for i,(key,label) in enumerate([('loa_m','总长 LOA'),('lbp_m','垂线间长 LBP'),('beam_m','型宽 B'),
+                                  ('depth_m','型深 D'),('design_draft_m','设计吃水 T'),('scantling_draft_m','结构吃水 Ts')]):
+        row_y = y-(i+1)*2.4*scale
+        sheet.text(label,(x,row_y),h*.9)
+        sheet.text(f'{dimensions[key]*1000:.0f}',(x+17*scale,row_y),h*.9)
+    sheet.text('艏艉楼及舷墙边线参考母型型值表。',(-7*scale,-29*scale),h*.72)
     sheet.save(ctx.output(13)/'lines_plan')
 
 

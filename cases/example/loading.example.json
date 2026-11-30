@@ -1,5 +1,5 @@
 {
-  "description": "Editable demonstration input; replace masses and centers for the design vessel. All coordinates are target-vessel coordinates in metres.",
+  "description": "母型装载示例。重量和重心按设计船填写，坐标单位为 m。",
   "lightweight": {
     "id": "LIGHTSHIP",
     "mass_t": 8650.0,
@@ -11,7 +11,7 @@
   "cases": [
     {
       "case_id": "USER_DEMO",
-      "description": "Example cargo plus explicitly selected full ballast regions",
+      "description": "3 号货舱装货，3 号左右舷压载舱满载。",
       "ballast": {
         "WBT_3_P": 1,
         "WBT_3_S": 1,

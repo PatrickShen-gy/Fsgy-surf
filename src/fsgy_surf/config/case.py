@@ -35,6 +35,22 @@ def case_directory(case_path, directory):
     return base / stem
 
 
+def read_loading(case_path, loading):
+    if isinstance(loading, str):
+        loading = read_json((case_path.parent / loading).resolve())
+    if loading is None:
+        return None
+    cases = loading['cases']
+    if not cases or len({case['case_id'] for case in cases}) != len(cases):
+        raise ValueError('loading.cases must contain unique case_id values')
+    allowed = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-'
+    for case in cases:
+        ident = case['case_id']
+        if not isinstance(ident, str) or not ident or any(char not in allowed for char in ident):
+            raise ValueError('case_id accepts only letters, digits, underscore and hyphen')
+    return loading
+
+
 def load_case(path):
     path = resolve_case_path(path)
     config = read_json(path)
@@ -103,16 +119,7 @@ def load_case(path):
         raise ValueError('drawings.revision must be relative to results/13')
     if revision:
         settings['revision'] = revision_path.as_posix()
-    loading = config.get('loading')
-    if isinstance(loading, str):
-        loading = read_json((path.parent / loading).resolve())
+    loading = read_loading(path, config.get('loading'))
     if loading is not None:
         config['loading'] = loading
-        cases = loading['cases']
-        if not cases or len({c['case_id'] for c in cases}) != len(cases):
-            raise ValueError('loading.cases must contain unique case_id values')
-        for case in cases:
-            ident = case['case_id']
-            if not isinstance(ident, str) or not ident or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for c in ident):
-                raise ValueError('case_id accepts only letters, digits, underscore and hyphen')
     return config, path

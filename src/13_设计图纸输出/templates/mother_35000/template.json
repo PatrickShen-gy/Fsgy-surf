@@ -17,10 +17,10 @@
   },
   "lines": {
     "frame": [
-      -9.0,
-      -36.0,
-      181.0,
-      46.0
+      -13.0,
+      -32.0,
+      184.0,
+      64.0
     ],
     "profile_origin": [
       0.0,
@@ -28,30 +28,24 @@
     ],
     "plan_origin": [
       0.0,
-      -18.0
-    ],
-    "body_origin": [
-      88.0,
-      24.0
-    ],
-    "table_origin": [
-      3.0,
-      39.0
-    ],
-    "table_width": 62.0,
-    "table_height": 18.0,
-    "particulars_origin": [
-      144.0,
-      41.0
-    ],
-    "title_block": [
-      144.0,
-      -34.0,
-      179.0,
       -24.0
     ],
-    "view_text_height": 0.4,
-    "grid_text_height": 0.24,
+    "body_origin": [
+      101.0,
+      28.0
+    ],
+    "table_origin": [
+      -7.0,
+      51.0
+    ],
+    "table_width": 80.0,
+    "table_height": 23.0,
+    "particulars_origin": [
+      137.0,
+      52.4
+    ],
+    "view_text_height": 0.72,
+    "grid_text_height": 0.32,
     "waterlines_m": [
       1.0,
       2.0,
@@ -206,7 +200,7 @@
       18
     ],
     "GRID": [
-      "#8390a3",
+      "#4a5a6e",
       9
     ],
     "CENTER": [
@@ -230,43 +224,37 @@
       18
     ],
     "TEXT": [
-      "#fff23b",
+      "#e7edf6",
       18
     ],
     "ANNOTATION": [
-      "#fff23b",
+      "#ffd67e",
       18
     ]
   },
   "general_arrangement": {
     "details_file": "general_arrangement_details.dxf",
     "frame": [
-      -10,
+      -11,
       -130,
-      232,
-      69
+      202,
+      63
     ],
     "profile_origin": [
       0,
       0
     ],
     "accommodation_origin": [
-      0,
-      -4
+      -30,
+      -7
     ],
     "deck_origin": [
       0,
-      -62
+      -66
     ],
     "tank_origin": [
       0,
-      -103
-    ],
-    "title_block": [
-      185,
-      -128,
-      230,
-      -116
+      -106
     ],
     "source_boundaries_m": [
       7.4,
@@ -318,215 +306,81 @@
         "plane": "xy"
       }
     },
-    "labels": [
-      {
-        "text": "ER UPPER PLATFORM",
-        "at": [
-          36.57711825465318,
-          -7.2483109819381495
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "10,900 A.B.L.",
-        "at": [
-          41.17201354950014,
-          -9.223753253033152
-        ],
-        "height": 0.4
-      },
-      {
-        "text": "A DECK",
-        "at": [
-          78.50084478975809,
-          -7.285647474582074
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "ENGINE CASING",
-        "at": [
-          99.71067398022511,
-          -21.790248719051945
-        ],
-        "height": 0.3
-      },
-      {
-        "text": "DOWN",
-        "at": [
-          101.95814253704901,
-          -19.79330335237109
-        ],
-        "height": 0.25
-      },
-      {
-        "text": "EM'CY GEN. RM",
-        "at": [
-          98.97736965563311,
-          -14.862315057312138
-        ],
-        "height": 0.3
-      },
-      {
-        "text": "COFFERDAM",
-        "at": [
-          99.16547045728099,
-          -17.772171526903985
-        ],
-        "height": 0.3
-      },
-      {
-        "text": "B DECK",
-        "at": [
-          104.39422804797115,
-          -6.968767453829059
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "FUNNEL",
-        "at": [
-          131.84232455778798,
-          -21.660192569574107
-        ],
-        "height": 0.3
-      },
-      {
-        "text": "C DECK",
-        "at": [
-          134.28305944443798,
-          -7.387628604043043
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "D DECK",
-        "at": [
-          164.0555987314831,
-          -9.272131941694068
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "FUNNEL",
-        "at": [
-          157.5778925281542,
-          -21.49533648300497
-        ],
-        "height": 0.3
-      },
-      {
-        "text": "FUNNEL",
-        "at": [
-          183.03358628317807,
-          -21.424255206765142
-        ],
-        "height": 0.3
-      },
-      {
-        "text": "BRIDGE DECK",
-        "at": [
-          185.27249352065917,
-          -8.033057187202154
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "COMPASS DECK",
-        "at": [
-          209.0713516490902,
-          -11.934935284312116
-        ],
-        "height": 0.45
-      },
-      {
-        "text": "LIFTING",
-        "at": [
-          45.750377330152084,
-          -21.27360923714214
-        ],
-        "height": 0.25
-      },
-      {
-        "text": "LIFTING",
-        "at": [
-          104.72099185925303,
-          -21.279089092757086
-        ],
-        "height": 0.25
-      },
-      {
-        "text": "LIFTING",
-        "at": [
-          136.33969929145206,
-          -21.279089092757086
-        ],
-        "height": 0.25
-      },
-      {
-        "text": "LIFTING",
-        "at": [
-          161.86108061025618,
-          -21.279089092757086
-        ],
-        "height": 0.25
-      },
-      {
-        "text": "LIFTING",
-        "at": [
-          187.22981944217602,
-          -21.279089092757086
-        ],
-        "height": 0.25
-      }
-    ],
     "detail_counts": {
       "profile": 7670,
       "accommodation": 10794,
       "deck": 7274
     },
     "source_dxf": "35000DWT散货船总布置图_2010VER.dxf",
-    "source_sha256": "90a1d4a62747c4835ccc3197bd3494a9bcde5326f8b44d4c9bd2d01f466033fe"
+    "source_sha256": "90a1d4a62747c4835ccc3197bd3494a9bcde5326f8b44d4c9bd2d01f466033fe",
+    "accommodation_labels": [
+      [
+        "机舱上平台",
+        45
+      ],
+      [
+        "A 甲板",
+        78.5
+      ],
+      [
+        "B 甲板",
+        106.8
+      ],
+      [
+        "C 甲板",
+        135.5
+      ],
+      [
+        "D 甲板",
+        164.0
+      ],
+      [
+        "驾驶甲板",
+        189.4
+      ],
+      [
+        "罗经甲板",
+        213.7
+      ]
+    ],
+    "accommodation_x_bounds": [
+      29.0,
+      222.0
+    ]
   },
   "capacity_plan": {
     "frame": [
-      -10,
-      -106,
-      270,
-      55
+      -11,
+      -82,
+      266,
+      63
     ],
     "profile_origin": [
       0,
-      25
+      32
     ],
     "plan_origin": [
       0,
-      -12
+      -6
     ],
     "bottom_origin": [
       0,
-      -59
+      -48
     ],
     "table_origin": [
       185,
-      8
+      16
     ],
-    "table_width": 78,
+    "table_width": 75,
     "section_origins": [
       [
-        199,
-        28
+        201,
+        29
       ],
       [
-        240,
-        28
+        243,
+        29
       ]
-    ],
-    "title_block": [
-      223,
-      -104,
-      268,
-      -91
     ],
     "source_dwg": "DC081210,103,001舱容图-A.dwg",
     "source_dwg_sha256": "bc8244c150fabb85223d71dc559033668ab4f0da8d0a6f93cc61e78d46ab94e4",

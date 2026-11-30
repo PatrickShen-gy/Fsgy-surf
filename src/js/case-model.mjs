@@ -193,9 +193,9 @@ export function createCase() {
     mother_ship: {
       adapter: "mother_ship_offsets_v1",
       drawings: {
-        lines: "../example_ship/drawings/lines.dxf",
-        general_arrangement: "../example_ship/drawings/arrangement.dxf",
-        typical_section: "../example_ship/drawings/section.dxf",
+        lines: "../example/drawings/lines.dxf",
+        general_arrangement: "../example/drawings/arrangement.dxf",
+        typical_section: "../example/drawings/section.dxf",
       },
     },
     design: { method: "affine", target_dimensions: {} },

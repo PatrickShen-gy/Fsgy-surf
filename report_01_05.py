@@ -1,4 +1,4 @@
-"""Generate an HTML report from existing stage 01-05 results, without recalculation."""
+"""用已有的 01—05 阶段结果生成 HTML 报告。"""
 from pathlib import Path
 import argparse
 import sys
@@ -10,8 +10,8 @@ from basic_report import generate_report
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', type=Path, help='Path to case.json or its containing directory')
-    parser.add_argument('--output', type=Path, help='Output HTML; defaults to results/report_01_05.html')
+    parser.add_argument('case', type=Path, help='算例目录或 JSON 配置路径')
+    parser.add_argument('--output', type=Path, help='HTML 输出路径，默认写入算例结果目录')
     args = parser.parse_args()
     try:
         path = generate_report(args.case, args.output)

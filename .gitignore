@@ -1,16 +1,14 @@
 __pycache__/
 *.py[cod]
 .venv/
-cases/*/cache/
-cases/*/results/
-cases/web-runs/
-example/cache/
-example/results/
 
-# 本地母型原图及其算例副本
+# 算例运行产物
+/cases/*/cache/
+/cases/*/results/
+/cases/web-runs/
+
+# 本地母型图纸
+/cases/*/drawings/
 35000DWT散货船型线图_2010VER.dxf
 35000DWT散货船总布置图_2010VER.dxf
 35000DWT散货船_典型横剖面图.dxf
-/cases/example_ship/drawings/lines.dxf
-/cases/example_ship/drawings/arrangement.dxf
-/cases/example_ship/drawings/section.dxf

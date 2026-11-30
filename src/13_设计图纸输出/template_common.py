@@ -46,16 +46,14 @@ def rectangle(sheet, bounds, layer='REF_7'):
     sheet.polyline([(x0,y0), (x1,y0), (x1,y1), (x0,y1)], layer, closed=True)
 
 
-def title_block(sheet, bounds, name, title, number):
-    x0, y0, x1, y1 = bounds
-    width, height = x1-x0, y1-y0
-    rectangle(sheet, bounds, 'REF_6')
-    for fraction in (.25, .5, .75):
-        y = y0+height*fraction
-        sheet.polyline([(x0,y), (x1,y)], 'REF_6')
-    for text, row, size in ((title, 3, .1), (name, 2, .065),
-                            (f'图号 {number}    MODEL 1:1', 1, .055), ('单位 mm    FSGY-SURF', 0, .055)):
-        sheet.text(text, (x0+width*.04, y0+height*(row+.2)/4), height*size)
+def drawing_title(sheet, frame, name, title, height, note='主图 1:1 · 尺寸 mm'):
+    x0, _, x1, y1 = frame
+    left = x0+4*height
+    top = y1-5*height
+    rectangle(sheet, frame, 'GRID')
+    sheet.text(title, (left, top), 2.4*height, layer='HULL')
+    sheet.text(f'{name}  /  {note}', (left, top-2*height), height)
+    sheet.polyline([(left, top-3*height), (x1-4*height, top-3*height)], 'GRID')
 
 
 

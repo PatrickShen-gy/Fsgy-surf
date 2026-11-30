@@ -9,7 +9,7 @@ from ezdxf.addons import text2path
 from ezdxf.fonts.fonts import FontFace
 from ezdxf.math import Matrix44
 from ezdxf.path import bbox as path_bbox
-from shapely.geometry import box, LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely import make_valid, symmetric_difference_all
 from shapely.ops import polygonize, unary_union
 from bonjean_calculation import MeshSlicer
@@ -165,7 +165,7 @@ class Sheet:
             self.items.append(('polyline', np.array([p, q]), 'DIMENSIONS', False))
         for p in (aa, bb):
             self.items.append(('polyline', np.array([p-h*.25, p+h*.25]), 'DIMENSIONS', False))
-        value = np.linalg.norm(b-a)
+        value = abs(b[1]-a[1]) if vertical else abs(b[0]-a[0])
         label = label.replace('<>', f'{value*1000:.0f}' if unit == 'mm' else f'{value:.3f}')
         self.items.append(('text', (aa+bb)/2 + np.array([h*.5, 0] if vertical else [0, h*.4]),
                            label, h, True, 90 if vertical else 0, 'DIMENSIONS'))
@@ -264,11 +264,12 @@ def hull_deck(ctx):
     return vertices[:count*n].reshape(count,n,3)[:,(n-1)//2]
 
 
-def model_cut(sheet,slice_class,ctx,axis,coordinate,offset,h,capacity=False):
+def model_cut(sheet,slice_class,ctx,axis,coordinate,offset,h):
     mesh=ctx.geometry()
     axes=[1,0,2] if axis==1 else [2,0,1]
     outer=slice_class(mesh['outer_vertices'][:,axes],mesh['hydro_faces']).section(coordinate)
     sheet.curves(outer.boundary,offset,'HULL')
+    sheet.polyline([(outer.bounds[0]+offset[0],offset[1]),(outer.bounds[2]+offset[0],offset[1])],'CENTER')
     spaces=ctx.arrays(ctx.data[2]['compartments_file'])
     beam=ctx.data[2]['dimensions']['beam_m']
     for block in ctx.data[2]['compartments']:
@@ -284,18 +285,20 @@ def model_cut(sheet,slice_class,ctx,axis,coordinate,offset,h,capacity=False):
             anchor=np.array([offset[0]+(block['start_m']+block['end_m'])/2,
                              offset[1]+sign*(beam/2+2*h)])
             sheet.polyline([point,anchor],layer)
-            sheet.text(ident,anchor,text_height,centered=True,layer=layer)
-            if capacity:sheet.text(f'{block["volume_m3"]:.0f} m³',anchor+[0,sign*1.2*h],text_height*.9,centered=True,layer=layer)
+            baseline = anchor+[0, .25*h if sign > 0 else -h]
+            sheet.text(ident,baseline,text_height,centered=True,layer=layer)
         else:
-            if capacity and block['category']=='cargo':
-                xmin,zmin,xmax,zmax=section.bounds
-                mask=box(point[0]-offset[0]-8*h,point[1]-offset[1]-2*h,
-                         point[0]-offset[0]+8*h,point[1]-offset[1]+2*h)
-                for line in [LineString([(xmin,zmin),(xmax,zmax)]),LineString([(xmin,zmax),(xmax,zmin)])]:
-                    sheet.curves(line.intersection(section).difference(mask),offset,layer)
+            if axis == 2:
+                xmin, _, xmax, _ = section.bounds
+                mid = (xmin+xmax)/2
+                label_at = np.array([mid, .38*h])
+                if block['category'] == 'peak' and xmax-xmin < 7*h:
+                    anchor = offset+[mid,5*h]
+                    sheet.polyline([point,anchor],layer)
+                    point = anchor+[0,.3*h]
+                elif section.covers(Point(*label_at)):
+                    point = label_at+offset
             sheet.text(ident,point,text_height,centered=True,layer=layer)
-            if capacity:sheet.text(f'V={block["volume_m3"]:.1f} m³',point+[0,-1.25*h],text_height*.85,centered=True,layer=layer)
-    sheet.polyline([(outer.bounds[0]+offset[0],offset[1]),(outer.bounds[2]+offset[0],offset[1])],'CENTER')
 
 
 
