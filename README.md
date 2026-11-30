@@ -10,7 +10,7 @@ Fsgy-surf 根据母型 DXF 和目标主尺度生成设计船型，计算邦戎�
 python -m pip install -r requirements.txt
 ```
 
-将适配的三份母型 DXF 放入本地 `cases/example/drawings/`，两个内置算例共用这组输入。
+两个内置算例共用 `cases/example/drawings/` 中的三份母型 DXF。
 
 | 文件名 | 输入图纸 |
 | --- | --- |
@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 | `arrangement.dxf` | 总布置图 |
 | `section.dxf` | 典型横剖面图 |
 
-母型原图存放在本地。算例也支持在 `mother_ship.drawings` 中填写其他路径。当前适配器 `mother_ship_offsets_v1` 按配套母型的型值表和布置图布局读取数据。
+使用其他图纸时，在 `mother_ship.drawings` 中填写路径。当前适配器 `mother_ship_offsets_v1` 按配套母型的型值表和布置图布局读取数据。
 
 ### 浏览器工作台
 
@@ -26,7 +26,7 @@ python -m pip install -r requirements.txt
 python src/js/serve.py
 ```
 
-服务启动后默认打开 [本地工作台](http://127.0.0.1:8765/)。选择算例并填写母型路径、目标主尺度和装载工况，再勾选任务开始计算。结果页可打开报告、三维船体和图纸。
+服务启动后默认打开 [本地工作台](http://127.0.0.1:8765/)。选择算例，按需调整参数和装载工况，再勾选任务开始计算。结果页可打开报告、三维船体和图纸。
 
 ### 命令行
 
@@ -52,6 +52,6 @@ python main.py --case 34000t --tasks drawings
 | `results/12/report.html` | 所选任务的综合报告 |
 | `results/13/index.html` | 图纸预览及 DXF 下载 |
 
-`src/` 包含计算、出图和工作台程序，`cases/` 保存算例配置。缓存、计算结果和本地母型原图由 Git 忽略。
+`src/` 包含计算、出图和工作台程序，`cases/` 保存算例配置和母型图纸。缓存和计算结果由 Git 忽略。
 
 [用户操作指南](docs/userguide.md) · [算例配置说明](docs/case_format.md) · [出图说明](src/13_设计图纸输出/README.md)

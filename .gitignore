@@ -6,9 +6,3 @@ __pycache__/
 /cases/*/cache/
 /cases/*/results/
 /cases/web-runs/
-
-# 本地母型图纸
-/cases/*/drawings/
-35000DWT散货船型线图_2010VER.dxf
-35000DWT散货船总布置图_2010VER.dxf
-35000DWT散货船_典型横剖面图.dxf
