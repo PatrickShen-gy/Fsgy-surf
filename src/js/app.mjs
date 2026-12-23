@@ -650,7 +650,7 @@ async function restoreRun() {
 async function initialize() {
   try {
     ({ templates } = await api("/api/templates"));
-    const defaultTemplate = templates.find(({ id }) => id === "34000t") ?? templates[0];
+    const defaultTemplate = templates.find(({ id }) => id === "34000dwt") ?? templates[0];
     templateSelect.replaceChildren();
     addOptions(templateSelect, [
       ...templates.map(({ id, name }) => ({ value: id, label: name || id })),

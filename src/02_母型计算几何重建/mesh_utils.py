@@ -21,12 +21,9 @@ def validate(vertices, faces):
 
 
 def closed_loft(rings):
-    """相同顶点数的闭合剖面放样，端面采用平面耳切三角化。
-
-    使用耳切处理凹的边舱剖面，避免从中心作扇形封口越出舱界。
-    """
-    from ezdxf.math import Vec2
-    from ezdxf.math.triangulation import mapbox_earcut_2d
+    """相同顶点数的闭合剖面放样，端面按剖面的边界边三角化。"""
+    from shapely import constrained_delaunay_triangles
+    from shapely.geometry import Polygon
     rings = [np.array(r, copy=True) for r in rings]
     yz = rings[0][:, 1:]
     area = np.sum(yz[:, 0]*np.roll(yz[:, 1], -1)-yz[:, 1]*np.roll(yz[:, 0], -1))
@@ -40,32 +37,13 @@ def closed_loft(rings):
             a, b = i*n+j, i*n+(j+1)%n
             faces.extend([(a, b, b+n), (a, b+n, a+n)])
     for offset, reverse in [(0, True), ((len(rings)-1)*n, False)]:
-        polygon = [Vec2(p[1], p[2]) for p in vertices[offset:offset+n]]
-        indices = {(round(p.x, 9), round(p.y, 9)): offset+i for i, p in enumerate(polygon)}
-        triangles = [tuple(indices[(round(p.x, 9), round(p.y, 9))] for p in tri)
-                     for tri in mapbox_earcut_2d(polygon)]
-        triangles = [tri for tri in triangles if np.linalg.norm(np.cross(
-            vertices[tri[1]]-vertices[tri[0]], vertices[tri[2]]-vertices[tri[0]])) > 1e-10]
-        # 耳切可能省略共线边界点；拆回边界分段以保持端面与侧面拓扑一致。
-        for point in range(offset, offset+n):
-            split = []
-            p = vertices[point, 1:]
-            for tri in triangles:
-                found = False
-                if point not in tri:
-                    for j in range(3):
-                        a, b, other = tri[j], tri[(j+1)%3], tri[(j+2)%3]
-                        u, v = vertices[a, 1:], vertices[b, 1:]
-                        delta = v-u
-                        t = np.dot(p-u, delta)/np.dot(delta, delta)
-                        if 1e-8 < t < 1-1e-8 and np.linalg.norm(p-u-t*delta) < 1e-8:
-                            split.extend([(a, point, other), (point, b, other)])
-                            found = True
-                            break
-                if not found:
-                    split.append(tri)
-            triangles = split
-        faces.extend(face[::-1] if reverse else face for face in triangles)
+        yz = vertices[offset:offset+n, 1:]
+        indices = {tuple(p): offset+i for i, p in enumerate(yz)}
+        for triangle in constrained_delaunay_triangles(Polygon(yz)).geoms:
+            face = tuple(indices[p] for p in list(triangle.exterior.coords)[:3])
+            if triangle.exterior.is_ccw == reverse:
+                face = face[::-1]
+            faces.append(face)
     faces = np.array(faces, dtype=int)
     volume = np.einsum('ij,ij->i', vertices[faces[:, 0]], np.cross(vertices[faces[:, 1]], vertices[faces[:, 2]])).sum()/6
     if volume < 0:

@@ -42,7 +42,7 @@ export const FIELD_GROUPS = [
   {
     id: "identity", title: "算例信息",
     fields: [
-      { path: "name", label: "算例名称", type: "text", placeholder: "例如 34000t 散货船" },
+      { path: "name", label: "算例名称", type: "text", placeholder: "例如 34000dwt 散货船" },
     ],
   },
   {
@@ -106,13 +106,19 @@ export const FIELD_GROUPS = [
     fields: [
       { path: "mesh.samples", label: "横剖采样数", type: "integer", min: 16, defaultValue: 129 },
       { path: "mesh.subdivisions", label: "纵向细分数", type: "integer", min: 1, defaultValue: 8 },
+      {
+        path: "mesh.loft_method", label: "纵向放样", type: "select", defaultValue: "pchip",
+        options: [option("pchip", "保形三次插值"), option("surface", "母型分片曲面"),
+          option("linear", "线性放样")],
+      },
+      positiveNumber("mesh.chord_tolerance_mm", "纵向弦差限值", "mm", { defaultValue: 12 }),
       positiveNumber("mesh.shell_thickness_mm", "船壳板厚", "mm", { defaultValue: 12 }),
       positiveNumber("mesh.bulkhead_thickness_mm", "横舱壁板厚", "mm", { defaultValue: 8 }),
       positiveNumber("mesh.partition_thickness_mm", "内舷纵隔板厚", "mm", { defaultValue: 8 }),
       positiveNumber("mesh.steel_density_t_m3", "钢材密度", "t/m³", { defaultValue: 7.85 }),
       {
         path: "mesh.bow_closure", label: "艏部封闭方式", type: "select", defaultValue: "nominal",
-        options: [option("nominal", "按总长封闭"), option("station", "按站位封闭")],
+        options: [option("nominal", "优先采用母型艏形"), option("station", "按末站封闭")],
       },
       {
         path: "mesh.export_formats", label: "网格导出格式", type: "choices", defaultValue: ["obj", "stl"],

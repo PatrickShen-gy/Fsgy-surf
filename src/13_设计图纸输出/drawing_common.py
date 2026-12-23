@@ -9,9 +9,9 @@ from ezdxf.addons import text2path
 from ezdxf.fonts.fonts import FontFace
 from ezdxf.math import Matrix44
 from ezdxf.path import bbox as path_bbox
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely import make_valid, symmetric_difference_all
-from shapely.ops import polygonize, unary_union
+from shapely.ops import linemerge, polygonize, unary_union
 from bonjean_calculation import MeshSlicer
 
 
@@ -29,33 +29,86 @@ SCOPE = '计算模型：主船体及主分舱；甲板室、设备及构件按�
 
 
 class DrawingSlicer(MeshSlicer):
-    def section(self, x):
-        key = round(float(x), 9)
-        if key in self.cache:
-            return self.cache[key]
+    def cut_lines(self, x):
         tol = self.tolerance
-        selected = self.triangles[(self.xmin <= x+tol) & (self.xmax >= x-tol)]
+        selected = self.faces[(self.xmin <= x+tol) & (self.xmax >= x-tol)]
         edges = set()
         # 共面甲板取负侧极限；最小端点取正侧极限。交点仍位于指定平面，
         # 采用半开边规则消除共面三角形的内部边，不移动真实站位或水线。
         direction = -1 if abs(x-self.vertices[:, 0].min()) < tol else 1
-        for triangle in selected:
+        for indices in selected:
+            triangle = self.vertices[indices]
             delta = triangle[:, 0]-x
+            delta[np.abs(delta) <= tol] = 0.
             side = direction*delta < -tol
             hits = set()
             for i in range(3):
                 j = (i+1)%3
                 if side[i] != side[j]:
-                    t = -delta[i]/(delta[j]-delta[i])
-                    point = triangle[i, 1:] + t*(triangle[j, 1:]-triangle[i, 1:])
+                    # 相邻三角面对同一条网格边按相同方向求交，避免舍入后出现断点。
+                    a, b = (i, j) if indices[i] < indices[j] else (j, i)
+                    if delta[a] == 0.:
+                        point = triangle[a, 1:]
+                    elif delta[b] == 0.:
+                        point = triangle[b, 1:]
+                    else:
+                        t = -delta[a]/(delta[b]-delta[a])
+                        point = triangle[a, 1:]+t*(triangle[b, 1:]-triangle[a, 1:])
                     hits.add(tuple(np.round(point, 8)))
             if len(hits) == 2:
                 edges.add(tuple(sorted(hits)))
-        section = unary_union(list(polygonize([LineString(edge) for edge in sorted(edges)])))
+        return [LineString(edge) for edge in sorted(edges)]
+
+    def section(self, x):
+        key = round(float(x), 9)
+        if key in self.cache:
+            return self.cache[key]
+        section = unary_union(list(polygonize(self.cut_lines(x))))
         if section.is_empty or not section.is_valid or section.area <= 0:
             raise ValueError(f'No closed drawing section at coordinate {x:g} m')
         self.cache[key] = section
         return section
+
+
+def upperwork_parts(ctx):
+    geometry = ctx.data[2]
+    if 'upperworks_file' not in geometry:
+        return []
+    mesh = ctx.arrays(geometry['upperworks_file'])
+    return [dict(part, **{key: mesh[f"{part['id']}_{key}"]
+                         for key in ('vertices', 'faces', 'top_edge', 'center_edge',
+                                     'side_ends', 'transverse_edges')})
+            for part in geometry['upperworks']]
+
+
+def draw_upperwork_views(sheet, parts, profile, plan, half=False):
+    for part in parts:
+        ident = part['id']
+        fallback = 'CENTER' if ident == 'BOW_BULWARK' else 'HULL'
+        base = 'REF_6' if ident == 'BOW_BULWARK' else 'REF_3'
+        layer = sheet.curve_layer(ident, base if base in sheet.layers else fallback)
+        edge = part['top_edge']
+        sheet.polyline(edge[:, [0, 2]]+profile, layer)
+        sheet.polyline(part['center_edge'][:, [0, 2]]+profile, layer)
+        for end in part['side_ends']:
+            sheet.polyline(end[:, [0, 2]]+profile, layer)
+        sheet.polyline(edge[:, :2]+plan, layer)
+        if not half:
+            sheet.polyline(edge[:, :2]*[1, -1]+plan, layer)
+        for end in part['transverse_edges']:
+            points = end[end[:, 1] >= 0.] if half else end
+            sheet.polyline(points[:, :2]+plan, layer)
+
+
+def draw_upperwork_sections(sheet, parts, stations, body_origin, lbp, beam, zmax):
+    half_view = box(0, 0, beam, zmax+1)
+    for part in parts:
+        section = DrawingSlicer(part['vertices'], part['faces'])
+        for x in stations:
+            lines = section.cut_lines(x)
+            if lines:
+                curve = linemerge(lines).intersection(half_view)
+                sheet.curves(curve, body_origin, part['id'], mirror=x < lbp/2)
 
 
 def line_parts(geometry):
@@ -257,7 +310,12 @@ BLOCK_LAYERS = {'cargo': 'CARGO', 'ballast': 'BALLAST', 'double_bottom': 'DOUBLE
 
 
 def hull_deck(ctx):
-    mesh=ctx.geometry()
+    return mesh_deck(ctx.geometry())
+
+
+def mesh_deck(mesh):
+    if 'deck_edge' in mesh:
+        return mesh['deck_edge']
     vertices=mesh['outer_vertices']
     count=len(mesh['ring_x'])
     n=len(vertices)//count

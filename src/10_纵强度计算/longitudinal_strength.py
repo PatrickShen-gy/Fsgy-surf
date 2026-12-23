@@ -86,6 +86,10 @@ def run(ctx):
         heel = math.tan(math.radians(state['heel_deg']))
         area, moment_z = [], []
         for x, section in zip(sample, sections):
+            if section.is_empty:
+                area.append(0.)
+                moment_z.append(0.)
+                continue
             level = state['T_m']+slope*(x-kernel.xref)
             ymin, zmin, ymax, zmax = section.bounds
             left, right = ymin-1., ymax+1.

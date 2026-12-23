@@ -14,7 +14,7 @@
 
 `mother_ship.drawings` 中的 `lines`、`general_arrangement`、`typical_section` 分别指向型线图、总布置图和典型横剖面图。三份 DXF 使用不同文件名。`mother_ship_offsets_v1` 适配器读取配套母型的型值表和布置布局。`mother_ship.dimensions` 可补充图中缺失的母型主尺度。
 
-`design.target_dimensions` 支持 `loa_m`、`lbp_m`、`beam_m`、`depth_m`、`design_draft_m` 和 `scantling_draft_m`，单位 m。省略 LBP、B、D 时采用母型值，省略 LOA 时随 LBP 同比缩放，省略 T 或 Ts 时随型深缩放。独立指定 LOA 时，AP 到 FP 按 LBP 比例缩放，艏艉伸出段按 LOA 与 LBP 之差的比例缩放。该适配器要求 LOA 大于 LBP，完整 LOA 采用 `mesh.bow_closure: "nominal"`。钢板和隔板按目标船型重建，板厚取配置值。
+`design.target_dimensions` 支持 `loa_m`、`lbp_m`、`beam_m`、`depth_m`、`design_draft_m` 和 `scantling_draft_m`，单位 m。省略 LBP、B、D 时采用母型值，省略 LOA 时随 LBP 同比缩放，省略 T 或 Ts 时随型深缩放。独立指定 LOA 时，将 `mesh.bow_closure` 设为 `nominal`。基础船型在 AP 到 FP 之间按 LBP 比例缩放，艏艉伸出段按 LOA 与 LBP 之差的比例缩放。球鼻艏拟合区单独按 LBP、B 和设计吃水 T 缩放。该适配器要求 LOA 大于 LBP。钢板和隔板按目标船型重建，板厚取配置值。
 
 `design.target_parameters` 支持 `displacement_t`、`lightweight_t`、`deadweight_t` 和 `block_coefficient`。Δ、DW 和 Cb 的参考吃水为 Ts，设计输入和网格复算值分别记录。LW0 优先取显式输入，其次取输入的 Δ−DW，最后取全局装载配置。采用的 LW0 会更新全局空船重量，空船分项按比例调整，工况中单独指定的空船输入优先。缺少空船重量来源时，核对表的复算 LW0 和 DW 留空。04 和 13 输出 `principal_particulars.json` 与 `principal_particulars.csv`，差值按复算值减输入值计算。
 
@@ -46,12 +46,28 @@
 
 - `environment.water_density_t_m3` 默认 1.025。
 - `environment.hydro_shell_thickness_mm` 默认取 0，按型线包络计算。非零时，排水量按 `ρ × (VOLM + t × WSA)` 作一阶修正，其中 `t` 为换算成 m 的外板厚度，浮心仍按型线包络计算。钢结构板厚由 `mesh.shell_thickness_mm` 指定。
-- `mesh` 配置横剖采样数、纵向细分数、船壳/横隔板/内舷纵隔板厚度和导出格式。
+- `mesh.loft_method` 默认为 `pchip`，沿船长做保形三次插值。`linear` 使用线性放样，供对照复算。
+- `mesh.loft_method: "surface"` 从配套母型 DXF 建立可重新取样的主体和基础艏部曲面，需使用 `mesh.bow_closure: "nominal"`。在算例 JSON 的 `mesh` 中填写 `loft_method` 即可切换。
+- 分片曲面的插值点、艏部参考线和母型尺度存入 `02/hull_surface.json`，可用 `hull_surface.load_patches` 恢复母型基础插值曲面。主体曲面用纵坐标和半剖参数 `v` 求值，基础艏部采用从接合站到艏缘的参数 `u` 和半剖参数 `v`，两个参数范围均为 0 至 1。启用球鼻艏后，用 `02/bulbous_bow.json` 查询乘积曲面，以最终网格进行出图和计算。
+- `mesh.samples` 为半剖采样数，`mesh.subdivisions` 为每两个输入站之间的基础纵向细分数。保形放样根据 `mesh.chord_tolerance_mm` 对纵向曲线的弦差较大处加密，默认 12 mm，半剖和艏部仍按各自的采样数离散。
+- `mesh.bow_closure` 取 `nominal` 时，保形放样使用配套母型 DXF 的艏轮廓和水线。关闭球鼻艏参数化且使用 `pchip` 时，可在参考线不适用时按总长补全。取 `station` 时封闭在末站。艏楼作为图纸的参考边线，主体外壳网格长度可小于名义总长。
+- `mesh.bulbous_bow` 控制球鼻艏参数化。采用 `pchip` 或 `surface` 且艏部封闭方式为 `nominal` 时默认开启。开启时需要配套母型艏部参考线、至少六条有效的球鼻艏水线和位于最前货舱艏端之前的接合站。
+- `mesh` 也配置船壳/横隔板/内舷纵隔板厚度和导出格式。
 - `bonjean` 配置 `stations_m`、`drafts_m`，或用 `draft_step_m` 自动生成吃水。
 - `hydrostatics` 配置 `drafts_m` / `draft_step_m` 和 `trims_m`。
 - `capacity` 配置 `fill_fractions`（0—1）和 `level_samples`。
 - `stability` 配置 `angles_deg`（从 0 开始，最大 180°）和 `sides`（`port`、`starboard`）。默认计算 0—180° 曲线，面积按弧度积分。
 - `longitudinal.cells` 默认 450，控制纵向积分初始网格，随后加入船体站位及载荷边界。
+
+## 球鼻艏参数化
+
+局部有量纲坐标采用 $x=Y$、$y=Z-h_c$、$z=X-X_{FP}$，单位为 m。中纵剖在设计水线以下的最前点确定中心高度 $h_c$，FP 为纵向零面。程序在 FP 向艏量取该点突出量的 75% 作为截取平面，保留平面前方的母型 DXF 下部水线和中纵剖样点。给定半宽和高度时取沿船长最靠艏的交点。缺测点不参与拟合。
+
+程序以纵向误差平方和最小为目标，联合估计 $z=F(x)G(y)$，固定 $\alpha_0=1$，左右对称时 $\alpha_1=\alpha_3=\alpha_5=0$。两组系数各六项，按常数项至五次项的顺序输出。每条水线均匀取 21 个半宽用于拟合，另取相邻样点中间的 20 个半宽检验。留点与拟合点来自同一组母型 DXF 水线。
+
+取 $\lambda_L=LBP_1/LBP_0$、$\lambda_B=B_1/B_0$、$\lambda_T=T_1/T_0$，其中 $T$ 为设计吃水。程序显式换算 $\alpha_i'=\alpha_i/\lambda_B^i$、$\beta_j'=\lambda_L\beta_j/\lambda_T^j$，采用 $h'_c=\lambda_T h_c$，并加回目标船 FP 和中心高度，得到新船网格坐标。
+
+`02/bulbous_bow.json` 中的 `mother` 和 `target` 分别给出母型与新船的系数、中心和范围。乘积曲面在 `core_height_range_m` 内且有符号横向距离的绝对值不超过对应半宽上限的 75% 时直接生成网格顶点。半宽上限由离散水线高度间线性插值得到。外围过渡带将该曲面接回基础艏部网格。`training` 和 `validation` 分别记录训练与留点的纵向误差，`validation.core` 给出直接求值区域的留点误差。
 
 ## 13 设计图纸
 

@@ -1,7 +1,8 @@
 """13.3: 总布置图及母型甲板室、设备参考布置。"""
 import numpy as np
 import ezdxf
-from drawing_common import Sheet, DrawingSlicer, heading, block_layer, hull_deck, model_cut, SCOPE
+from drawing_common import (Sheet, DrawingSlicer, block_layer, draw_upperwork_views, heading,
+                            hull_deck, mesh_deck, model_cut, SCOPE, upperwork_parts)
 from template_common import TEMPLATES, style_sheet, drawing_title
 
 
@@ -25,8 +26,11 @@ def map_x(ctx,x,template):
     mesh=ctx.geometry()
     original=np.r_[-3.2,0,template['general_arrangement']['source_boundaries_m'],
                    template['source_dimensions']['lbp_m'],176.68]
-    target=np.r_[mesh['ring_x'][0],0,ctx.data[2]['layout']['bulkhead_centers_x_m'],
-                 ctx.data[2]['dimensions']['lbp_m'],mesh['ring_x'][-1]]
+    dimensions=ctx.data[2]['dimensions']
+    xmax=(mesh['ring_x'][0]+dimensions['loa_m']
+          if ctx.data[2].get('reconstruction', {}).get('bow_source') == 'mother_dxf'
+          else mesh['ring_x'][-1])
+    target=np.r_[mesh['ring_x'][0],0,ctx.data[2]['layout']['bulkhead_centers_x_m'],dimensions['lbp_m'],xmax]
     result=np.interp(x,original,target)
     sx=ctx.data[2]['longitudinal_mapping']['overhang_scale']
     return np.where(x<original[0],target[0]+(x-original[0])*sx,
@@ -67,6 +71,7 @@ def draw_general_arrangement(sheet_class,slice_class,ctx,template,tank_z):
     deck=hull_deck(ctx)
     outline=np.vstack([deck[:,:2],deck[::-1,:2]*[1,-1]])
     sheet.polyline(outline+deck_at,'HULL',closed=True)
+    draw_upperwork_views(sheet, upperwork_parts(ctx), profile, deck_at)
     for x in ctx.data[2]['layout']['bulkhead_centers_x_m']:
         width=np.interp(x,deck[:,0],deck[:,1])
         sheet.polyline([(x,deck_at[1]-width),(x,deck_at[1]+width)],'BULKHEAD')
@@ -86,7 +91,7 @@ def draw_general_arrangement(sheet_class,slice_class,ctx,template,tank_z):
     sheet.save(ctx.output(13)/'general_arrangement')
 
 
-def general_arrangement(out, name, dimensions, geometry, mesh, compartments, slicers, plan_z, h):
+def general_arrangement(out, name, dimensions, geometry, mesh, compartments, slicers, plan_z, h, parts=()):
     sheet = Sheet(h)
     vertices = mesh['outer_vertices']
     xmin, xmax = vertices[:, 0].min(), vertices[:, 0].max()
@@ -99,12 +104,10 @@ def general_arrangement(out, name, dimensions, geometry, mesh, compartments, sli
     sheet.text(f'水平剖面 / Z = {plan_z:.3f} m', (xmin, plan_y+beam/2+3*h))
     sheet.curves(slicers[2].section(0).boundary)
     sheet.curves(slicers[1].section(plan_z).boundary, (0, plan_y))
-    ring_x = mesh['ring_x']
-    n = len(vertices)//len(ring_x)
-    rings = vertices[:len(ring_x)*n].reshape(len(ring_x), n, 3)
-    deck = rings[:, (n-1)//2, :2]
+    deck = mesh_deck(mesh)[:, :2]
     deck_outline = np.vstack([deck, deck[::-1]*[1, -1]])
     sheet.polyline(deck_outline+[0, deck_y], closed=True)
+    draw_upperwork_views(sheet, parts, np.zeros(2), np.array([0, deck_y]))
     for block in geometry['compartments']:
         ident = block['id']
         v, f = compartments[ident+'_vertices'], compartments[ident+'_faces']
@@ -151,5 +154,6 @@ def run(ctx, drawing):
         geometry = ctx.data[2]
         spaces = ctx.arrays(geometry['compartments_file'])
         general_arrangement(ctx.output(13), drawing['name'], geometry['dimensions'], geometry,
-                            ctx.geometry(), spaces, drawing['slicers'], drawing['arrangement_z'], drawing['height'])
+                            ctx.geometry(), spaces, drawing['slicers'], drawing['arrangement_z'], drawing['height'],
+                            upperwork_parts(ctx))
     return {}

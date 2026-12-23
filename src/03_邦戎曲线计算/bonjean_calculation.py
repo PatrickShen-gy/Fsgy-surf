@@ -13,10 +13,13 @@ class MeshSlicer:
         self.triangles = self.vertices[self.faces]
         self.xmin = self.triangles[:, :, 0].min(axis=1)
         self.xmax = self.triangles[:, :, 0].max(axis=1)
+        self.end_stations = (self.xmin.min(), self.xmax.max())
         self.tolerance = tolerance
         self.cache = {}
 
     def section(self, x):
+        if x in self.end_stations and not np.any((self.xmin == x) & (self.xmax == x)):
+            return Polygon()  # 尖端在极限站位的截面面积为零。
         key = round(float(x), 9)
         if key in self.cache:
             return self.cache[key]
@@ -81,6 +84,8 @@ class MeshSlicer:
 
 
 def submerged_properties(section, draft):
+    if section.is_empty:
+        return dict(area_m2=0., moment_bl_m3=0., centroid_z_m=None, waterline_breadth_m=0.)
     ymin, zmin, ymax, zmax = section.bounds
     wet = section.intersection(box(ymin-1, zmin-1, ymax+1, draft))
     area = float(wet.area)

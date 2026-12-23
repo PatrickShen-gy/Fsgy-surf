@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "name": "34000t",
+  "name": "34000dwt",
   "mother_ship": {
     "adapter": "mother_ship_offsets_v1",
     "drawings": {

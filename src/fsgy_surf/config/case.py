@@ -96,6 +96,10 @@ def load_case(path):
     mesh = config.setdefault('mesh', {})
     mesh.setdefault('samples', 129)
     mesh.setdefault('subdivisions', 8)
+    mesh.setdefault('loft_method', 'pchip')
+    if mesh['loft_method'] not in ('pchip', 'linear', 'surface'):
+        raise ValueError('mesh.loft_method must be pchip, linear or surface')
+    positive(mesh.setdefault('chord_tolerance_mm', 12.), 'mesh.chord_tolerance_mm')
     for key, minimum in [('samples', 16), ('subdivisions', 1)]:
         if type(mesh[key]) is not int or mesh[key] < minimum:
             raise ValueError(f'mesh.{key} must be an integer >= {minimum}')
@@ -105,6 +109,10 @@ def load_case(path):
     mesh.setdefault('bow_closure', 'nominal')
     if mesh['bow_closure'] not in ('nominal', 'station'):
         raise ValueError('mesh.bow_closure must be nominal or station')
+    bulb_supported = mesh['loft_method'] != 'linear' and mesh['bow_closure'] == 'nominal'
+    mesh.setdefault('bulbous_bow', bulb_supported)
+    if type(mesh['bulbous_bow']) is not bool or (mesh['bulbous_bow'] and not bulb_supported):
+        raise ValueError('mesh.bulbous_bow 必须为布尔值，启用时需使用 pchip 或 surface 及 nominal。')
     config.setdefault('tasks', ['geometry', 'bonjean', 'hydrostatics', 'compartments', 'report'])
     if not config['tasks'] or any(task not in TASKS for task in config['tasks']):
         raise ValueError(f'tasks must be a nonempty list selected from {list(TASKS)}')

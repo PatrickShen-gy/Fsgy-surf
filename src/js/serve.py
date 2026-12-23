@@ -23,7 +23,7 @@ import webbrowser
 WEB = Path(__file__).resolve().parent
 PROJECT = WEB.parents[1]
 CASES = PROJECT / 'cases'
-RUNS = CASES / 'web-runs'
+RUNS = PROJECT / 'web-runs'
 STATIC_FILES = {
     '/': WEB / 'index.html',
     '/index.html': WEB / 'index.html',
@@ -57,7 +57,7 @@ def templates():
     return {
         path.parent.name: path
         for path in sorted(CASES.glob('*/case.json'))
-        if path.parent != RUNS and path.resolve().is_relative_to(CASES.resolve())
+        if path.resolve().is_relative_to(CASES.resolve())
     }
 
 
@@ -413,7 +413,7 @@ class Handler(BaseHTTPRequestHandler):
             revision = prepare_config(config, template.parent)
             payload = json.dumps(config, ensure_ascii=False, allow_nan=False, indent=2) + '\n'
             if RUNS.resolve() != RUNS:
-                raise ValueError('运行目录须位于项目的 cases/web-runs 下。')
+                raise ValueError('运行目录须位于项目的 web-runs 下。')
             input_key = calculation_key(config, payload)
             with self.server.runs_lock:
                 matching = None if force else self.server.matching_run(input_key, payload)

@@ -5,4 +5,4 @@ __pycache__/
 # 算例运行产物
 /cases/*/cache/
 /cases/*/results/
-/cases/web-runs/
+/web-runs/

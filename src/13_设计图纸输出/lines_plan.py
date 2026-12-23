@@ -3,7 +3,8 @@ import numpy as np
 from shapely.geometry import LineString, box
 from fsgy_surf.io.files import write_csv
 from fsgy_surf.config.design import longitudinal_x
-from drawing_common import Sheet, heading, line_parts
+from drawing_common import (Sheet, draw_upperwork_sections, draw_upperwork_views, heading,
+                            hull_deck, line_parts, upperwork_parts)
 from template_common import points_of, style_sheet, drawing_title, leader
 
 
@@ -21,13 +22,15 @@ def station_names(ctx, stations):
     return [known.get(round(float(x), 7), f'{20*x/lbp:g}') for x in stations]
 
 
-def raised_edges(ctx):
+def raised_edges(ctx, built=()):
     """型值表中已给出的艏艉楼和舷墙边线，仅作母型缩放参考。"""
     scale=np.asarray(ctx.data[2]['scale_xyz'])
     result=[]
-    for key,label,layer in [('poop','尾楼甲板边线','REF_3'),
-                             ('forecastle','艏楼甲板边线','REF_3'),
-                             ('bulwark','舷墙顶边线','REF_6')]:
+    for key,ident,label,layer in [('poop','POOP_DECK','艉楼甲板边线','REF_3'),
+                                   ('forecastle','FORECASTLE','艏楼甲板边线','REF_3'),
+                                   ('bulwark','BOW_BULWARK','舷墙顶边线','REF_6')]:
+        if ident in built:
+            continue
         points=[]
         for row in ctx.data[1]['hull_offsets']['stations']:
             y=row['cells'][key+'_half_breadth']['values_m']
@@ -96,8 +99,13 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
     body, water, buttock = slicers
     vertices = ctx.geometry()['outer_vertices']
     xmin, xmax = vertices[:,0].min(), vertices[:,0].max()
-    edges=raised_edges(ctx)
+    parts = upperwork_parts(ctx)
+    edges=raised_edges(ctx, {part['id'] for part in parts})
+    if parts:
+        xmax = max(xmax, max(part['vertices'][:, 0].max() for part in parts))
     zmax = max([vertices[:,2].max()]+[p[:,2].max() for _,p,_ in edges])
+    if parts:
+        zmax = max(zmax, max(part['vertices'][:, 2].max() for part in parts))
     zmax = np.ceil(zmax)
     profile = np.array(settings['profile_origin'])*scale
     plan = np.array(settings['plan_origin'])*scale
@@ -157,12 +165,16 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
             leader(sheet,plan+[label_x,label_y],plan+[label_x,beam/2+.65*scale],
                    f'{z*1000:.0f}',small)
     sheet.curves(buttock.section(0).boundary,profile,'HULL')
-    ring_x = ctx.geometry()['ring_x']
-    n = len(vertices)//len(ring_x)
-    rings = vertices[:len(ring_x)*n].reshape(len(ring_x),n,3)
-    deck = rings[:,(n-1)//2]
+    deck = hull_deck(ctx)
     sheet.polyline(deck[:,[0,2]]+profile,'REF_3')
     sheet.polyline(deck[:,:2]+plan,'REF_3')
+    draw_upperwork_views(sheet, parts, profile, plan, half=True)
+    draw_upperwork_sections(sheet, parts, stations, body_at, lbp, beam, zmax)
+    for part in parts:
+        p = part['top_edge']
+        anchor = p[len(p)//2, [0, 2]]+profile
+        shift = {'POOP_DECK': [4, 1.4], 'FORECASTLE': [-12, 2], 'BOW_BULWARK': [3, 3.3]}[part['id']]
+        leader(sheet, anchor, anchor+np.asarray(shift)*scale, part['name'], h*.8, part['id'])
     for label,p,layer in edges:
         sheet.polyline(p[:,[0,2]]+profile,layer)
         sheet.polyline(p[:,:2]+plan,layer)
@@ -193,13 +205,17 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
         row_y = y-(i+1)*2.4*scale
         sheet.text(label,(x,row_y),h*.9)
         sheet.text(f'{dimensions[key]*1000:.0f}',(x+17*scale,row_y),h*.9)
-    sheet.text('艏艉楼及舷墙边线参考母型型值表。',(-7*scale,-29*scale),h*.72)
+    note = '艏艉楼及舷墙按母型结构投影。' if parts else '艏艉楼及舷墙边线参考母型型值表。'
+    sheet.text(note,(-7*scale,-29*scale),h*.72)
     sheet.save(ctx.output(13)/'lines_plan')
 
 
-def lines_plan(out, name, dimensions, slicers, stations, waterlines, buttocks, bounds, h):
+def lines_plan(out, name, dimensions, slicers, stations, waterlines, buttocks, bounds, h, parts=()):
     body, water, buttock = slicers
     xmin, xmax, zmax = bounds
+    if parts:
+        xmax = max(xmax, max(part['vertices'][:, 0].max() for part in parts))
+        zmax = max(zmax, max(part['vertices'][:, 2].max() for part in parts))
     lbp, beam = dimensions['lbp_m'], dimensions['beam_m']
     half_beam = beam/2
     sheet = Sheet(h)
@@ -242,6 +258,8 @@ def lines_plan(out, name, dimensions, slicers, stations, waterlines, buttocks, b
         sheet.curves(buttock.section(y).boundary, layer=layer)
         sheet.polyline([(xmin, plan_y+y), (xmax, plan_y+y)], 'GRID')
     sheet.curves(buttock.section(0).boundary)
+    draw_upperwork_views(sheet, parts, np.zeros(2), np.array([0, plan_y]), half=True)
+    draw_upperwork_sections(sheet, parts, stations, np.array([body_x, 0]), lbp, beam, zmax)
     sheet.polyline([(xmin, 0), (xmax, 0)], 'CENTER')
     sheet.polyline([(xmin, plan_y), (xmax, plan_y)], 'CENTER')
     sheet.polyline([(body_x, 0), (body_x, zmax)], 'CENTER')
@@ -261,7 +279,7 @@ def run(ctx, drawing):
         draw_lines(Sheet, ctx, drawing['template'], drawing['slicers'], stations, waterlines, buttocks)
     else:
         lines_plan(out, drawing['name'], dimensions, drawing['slicers'], stations, waterlines,
-                   buttocks, drawing['bounds'], drawing['height'])
+                   buttocks, drawing['bounds'], drawing['height'], upperwork_parts(ctx))
     write_csv(out/'stations.csv', [dict(station_id=i, x_m=x, side='aft' if x < dimensions['lbp_m']/2 else 'fore')
                                   for i, x in enumerate(stations)])
     rows = []

@@ -109,6 +109,8 @@ def generate_report(case_path, output=None):
     body = table([{'垂线间纵向缩放': sx, '艏艉伸出段缩放': overhang_scale, '横向缩放': sy, '垂向缩放': sz,
                    '空间区块数': len(geometry['compartments']),
                    '已建钢结构质量 / t': geometry['structure_mass_t']}])
+    if geometry.get('bulbous_bow_file'):
+        body += '<p>'+link(results/'02/bulbous_bow.json', '球鼻艏系数、主尺度倍率与母型留点误差')+'</p>'
     viewer_url = relative_url(required(results/'02/ship.html'), output.parent)
     body += f'<iframe class="model" src="{viewer_url}" title="三维船体与空间分舱" loading="lazy"></iframe>'
     space_rows = []

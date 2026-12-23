@@ -1,6 +1,6 @@
 # Fsgy-surf
 
-Fsgy-surf 根据母型 DXF 和目标主尺度生成设计船型，计算邦戎曲线、静水力、舱容、浮态、稳性及纵强度，并输出计算报告和设计图纸。
+Fsgy-surf 根据母型 DXF 和目标主尺度生成设计船型，计算邦戎曲线、静水力、舱容、浮态、稳性及纵强度，并输出计算报告和设计图纸。默认从母型水线和中纵剖拟合球鼻艏的两个五次多项式，按垂线间长、型宽和设计吃水生成目标船的球鼻艏。
 
 ## 快速开始
 
@@ -33,21 +33,21 @@ python src/js/serve.py
 ```powershell
 python main.py --list-cases
 python main.py --case example
-python main.py --case 34000t --tasks drawings
+python main.py --case 34000dwt --tasks drawings
 ```
 
 - [母型算例](cases/example/case.json) 用于基础性能计算和出图，是命令行默认算例。
-- [母型装载示例](cases/example/case.loading.json) 配合 [示例装载文件](cases/example/loading.example.json)，演示重量重心、浮态、稳性和纵强度计算。
-- [34 000 t 散货船算例](cases/34000t/case.json) 包含目标主尺度和性能参数，配套 [六个装载工况](cases/34000t/loading.json)。
+- [34 000 t 散货船算例](cases/34000dwt/case.json) 包含目标主尺度和性能参数，配套六个装载工况。[装载工况](cases/34000dwt/loading.json)
 
 出图任务生成型线图、典型横剖面图、总布置图和舱容图。该任务需要 Windows 等线字体 `Deng.ttf`。
 
 ## 查看结果
 
-命令行结果默认写入算例的 `results/`，浏览器工作台的运行目录为 `cases/web-runs/`。
+命令行结果默认写入算例的 `results/`，浏览器工作台的运行目录为项目根目录下的 `web-runs/`。
 
 | 文件 | 内容 |
 | --- | --- |
+| `results/02/bulbous_bow.json` | 母型和设计船球鼻艏系数、适用区域及母型拟合误差 |
 | `results/report_01_05.html` | 母型输入、三维分舱、邦戎曲线、静水力和舱容 |
 | `results/12/report.html` | 所选任务的综合报告 |
 | `results/13/index.html` | 图纸预览及 DXF 下载 |
