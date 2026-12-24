@@ -11,6 +11,15 @@
   },
   "design": {
     "method": "affine",
+    "sizing": {
+      "mode": "semi",
+      "condition": "summer",
+      "locked": ["beam_m", "depth_m", "design_draft_m", "scantling_draft_m"],
+      "reference": {"displacement_t":43517.7,"steel_t":6159,"outfit_t":1536,"machinery_t":955,"density_t_m3":1.025},
+      "layout_reference_m": [170.56, 28.8, 14.6],
+      "noncargo_t": 2256.9,
+      "stowage_m3_t": 1.19
+    },
     "target_dimensions": {
       "loa_m": 178.44,
       "lbp_m": 170.56,
@@ -20,11 +29,9 @@
       "scantling_draft_m": 10.27
     },
     "target_parameters": {
-      "displacement_t": 42504.71,
-      "lightweight_t": 8519.45,
-      "deadweight_t": 33985.26,
-      "block_coefficient": 0.8425
-    }
+      "lightweight_t": 8519.45
+    },
+    "target_deadweight_t": 34000.0
   },
   "environment": {
     "water_density_t_m3": 1.025,
@@ -47,9 +54,30 @@
     "draft_step_m": 0.5
   },
   "hydrostatics": {
+    "freeboard": {
+      "rudder_stock_x_m": 0.0,
+      "stringer_mm": 26.0,
+      "basis": "B型船，舵杆轴线取艉垂线，甲板边板厚度采用课程参考船的 26 mm。按艏艉楼全宽、封闭、满足标准高度计算，未计超高舷弧优惠。"
+    },
     "draft_step_m": 0.5,
     "trims_m": [
       0.0
+    ]
+  },
+  "compartments": {
+    "double_bottom_tunnel_width_m": 1.2,
+    "side_ballast_tops_m": {"HOLD_4": 10.6, "HOLD_5": 10.6},
+    "net_volume_ratios": {"cargo": 0.998, "ballast_water": 0.98, "fuel_oil": 0.98, "diesel_oil": 0.98, "fresh_water": 0.98, "lubricating_oil": 0.98, "service_liquid": 0.98},
+    "tanks": [
+      {"id":"APT","name":"艉尖压载舱","parent":"AFT_PEAK","purpose":"ballast_water","x_m":[0,7.3],"profile_m":[[-2.45,8.4],[2.45,8.4],[4.7,9.7],[6.65,10.85],[-6.65,10.85],[-4.7,9.7]],"fore_profile_m":[[-7.3,8.4],[7.3,8.4],[8.5,9.7],[9.75,10.85],[-9.75,10.85],[-8.5,9.7]]},
+      {"id":"FPT","name":"艏尖压载舱","parent":"FORE_PEAK","purpose":"ballast_water","x_m":[163.66,169.2],"profile_m":[[-4.7,1.75],[4.7,1.75],[6.05,5],[6.25,8.5],[7.2,11.38],[-7.2,11.38],[-6.25,8.5],[-6.05,5]],"fore_profile_m":[[-2.25,1.75],[2.25,1.75],[2.78,5],[1.92,8.5],[1.36,11.38],[-1.36,11.38],[-1.92,8.5],[-2.78,5]]},
+      {"id":"FW","name":"淡水舱","parent":"AFT_PEAK","purpose":"fresh_water","mirror":true,"x_m":[0,7.3],"profile_m":[[0.45,11.05],[6.85,11.05],[6.85,14.5],[0.45,14.5]],"fore_profile_m":[[0.45,11.05],[8.65,11.05],[8.65,14.5],[0.45,14.5]]},
+      {"id":"FOT_4","name":"4号舱区顶边燃油舱","parent":"HOLD_4","purpose":"fuel_oil","mirror":true,"x_m":[53.4,81.86],"profile_m":[[13.1,10.67],[13.4,10.67],[13.4,14.55],[10.12,14.55],[10.12,12.72]]},
+      {"id":"FOT_5","name":"5号舱区顶边燃油舱","parent":"HOLD_5","purpose":"fuel_oil","mirror":true,"x_m":[25.65,53.3],"profile_m":[[13.1,10.67],[13.4,10.67],[13.4,14.55],[10.12,14.55],[10.12,12.72]]},
+      {"id":"HFO_ER","name":"机舱翼部燃油舱","parent":"ENGINE_ROOM","purpose":"fuel_oil","mirror":true,"x_m":[14.28,25.47],"profile_m":[[6.15,7.4],[8,7.4],[10.85,10.1],[11.65,14.3],[6.15,14.3],[6.15,10.1]],"fore_profile_m":[[6.25,7.4],[11.65,7.4],[13.03,10.1],[13.5,14.3],[6.25,14.3],[6.25,10.1]]},
+      {"id":"MDO","name":"柴油舱","parent":"ENGINE_ROOM","purpose":"diesel_oil","mirror":true,"x_m":[8.1,14.2],"profile_m":[[3.1,8.45],[6.9,8.45],[6.9,12.45],[3.1,12.45]]},
+      {"id":"LO","name":"滑油舱","parent":"ENGINE_ROOM","purpose":"lubricating_oil","mirror":true,"x_m":[14.32,24.6],"profile_m":[[3.15,8.05],[4.59,8.05],[4.59,12.65],[3.15,12.65]]},
+      {"id":"SERVICE","name":"杂用液舱","parent":"ENGINE_ROOM","purpose":"service_liquid","mirror":true,"x_m":[17.25,25.4],"profile_m":[[3.1,5.55],[5.25,5.55],[5.25,7.38],[3.1,7.38]]}
     ]
   },
   "capacity": {
@@ -63,7 +91,152 @@
     "level_samples": 51
   },
   "loading": "loading.json",
+  "hold_loads": {
+    "basis": "母型装载手册第334～340页海上包络初筛。1、3、5号舱上限折点按图向后取9.50 m。本项按母型包络比较。设计船未提供单舱和相邻舱结构许用载荷曲线。",
+    "envelopes": [
+      {"id":"H1","holds":["HOLD_1"],"draft_m":[0,8.524,9.5,10.27],"minimum_t":[0,0,467.876,837],"maximum_t":[4108,8097.232,8554,8554]},
+      {"id":"H2","holds":["HOLD_2"],"draft_m":[0,6.8809,10.27],"minimum_t":[0,0,0],"maximum_t":[5134,9982,9982]},
+      {"id":"H3","holds":["HOLD_3"],"draft_m":[0,8.524,9.5,10.27],"minimum_t":[0,0,688.678,1232],"maximum_t":[6294,12153.128,12824,12824]},
+      {"id":"H4","holds":["HOLD_4"],"draft_m":[0,6.88,10.27],"minimum_t":[0,0,0],"maximum_t":[5137,9994,9994]},
+      {"id":"H5","holds":["HOLD_5"],"draft_m":[0,8.524,9.5,10.27],"minimum_t":[0,0,615.45,1101],"maximum_t":[5738,10967.25,11566,11566]},
+      {"id":"H12","holds":["HOLD_1","HOLD_2"],"draft_m":[0,6.881,7.703,10.27],"minimum_t":[0,0,0,3042],"maximum_t":[11812,19963,19963,19963]},
+      {"id":"H23","holds":["HOLD_2","HOLD_3"],"draft_m":[0,6.881,7.703,10.27],"minimum_t":[0,0,0,3622],"maximum_t":[10255,19963,19963,19963]},
+      {"id":"H34","holds":["HOLD_3","HOLD_4"],"draft_m":[0,6.881,7.703,10.27],"minimum_t":[0,0,0,3625],"maximum_t":[10273,19987,19987,19987]},
+      {"id":"H45","holds":["HOLD_4","HOLD_5"],"draft_m":[0,6.881,7.703,10.27],"minimum_t":[0,0,0,3431],"maximum_t":[10791,19987,19987,19987]}
+    ]
+  },
+  "stability": {
+    "sides": ["port", "starboard"],
+    "consumable_fsm_groups": {
+      "fuel_oil": [["FOT_4_P","FOT_4_S"],["FOT_5_P","FOT_5_S"],["HFO_ER_P","HFO_ER_S"]],
+      "diesel_oil": [["MDO_P","MDO_S"]],
+      "fresh_water": [["FW_P","FW_S"]],
+      "lubricating_oil": [["LO_P","LO_S"]]
+    }
+  },
+  "criteria": {
+    "opening_basis": "A 甲板四处无保护窗按母型装载手册第 74 页及总布置图 Fr.15、Fr.30 肋位映射。机舱通风口取课程 R2 布置坐标。航行时折叠货舱盖按风雨密关闭处理。",
+    "openings": [
+      {"id":"OWIT1","x_m":10.511255814,"y_m":8.2,"z_m":19.1,"closure":"open"},
+      {"id":"OWIT2","x_m":10.511255814,"y_m":-8.2,"z_m":19.1,"closure":"open"},
+      {"id":"OWIT3","x_m":22.410790698,"y_m":9.6,"z_m":19.1,"closure":"open"},
+      {"id":"OWIT4","x_m":22.410790698,"y_m":-9.6,"z_m":19.1,"closure":"open"},
+      {"id":"ER_VENT_PS","x_m":18.0,"y_m":5.0,"z_m":20.9,"closure":"open"},
+      {"id":"ER_VENT_SB","x_m":18.0,"y_m":-5.0,"z_m":20.9,"closure":"open"}
+    ],
+    "weather": {
+      "pressure_N_m2": 504.0,
+      "bilge_keel_area_m2": 18.66,
+      "profile_basis": "艏艉楼、舷墙取当前网格，货舱围板和吊机位置取当前总布置。甲板室、收拢吊机轮廓采用课程 R2 包络，舭龙骨横摇计算面积取母型装载手册第 76 页。",
+      "deckhouse_boxes_m": [[0,25.58,14.6,18.1],[0,25.58,18.1,20.9],[1,24.5,20.9,23.7],[2,23.5,23.7,26.5],[3,22,26.5,29.3],[5,20,29.3,32.1]],
+      "stowed_crane": {"height_m":16.0,"pedestal_width_m":2.0,"boom_span_m":20.0,"boom_height_m":1.0}
+    },
+    "kg_scan_m": [0.0, 20.0, 801]
+  },
+  "powering": {
+    "target_speed_kn": 14.0,
+    "service_power_fraction": 0.90,
+    "speed_grid_kn": [9.0, 17.0, 0.25],
+    "ballast_case_id": "BALLAST_DEP",
+    "voyage_departure_case_id": "FULL_DEP",
+    "voyage_arrival_case_id": "FULL_ARR",
+    "resistance": {
+      "viscosity_m2_s": 0.00000119,
+      "stern_coefficient": -10.0,
+      "appendages": [
+        {"name": "舵", "area_m2": 34.498, "factor": 1.5},
+        {"name": "舭龙骨", "area_m2": 22.5, "factor": 1.4}
+      ]
+    },
+    "shaft": {
+      "x_m": 0.0,
+      "center_z_m": 3.2,
+      "wake_fraction": 0.3563,
+      "thrust_deduction": 0.2194,
+      "relative_rotative_efficiency": 1.0,
+      "shaft_efficiency": 0.99,
+      "atmospheric_pressure_pa": 101325,
+      "vapor_pressure_pa": 1705
+    },
+    "propeller_ids": ["MAU4-DMAU", "B4-55-P60", "B4-55-P65", "B4-55-P70", "B4-55-P75", "B4-70-P65", "B4-70-P70"],
+    "engine": {
+      "series": "S40ME-C9.5-HPSCR",
+      "cylinder_counts": [5, 6, 7, 8],
+      "layout_rpm": [104, 146],
+      "min_kW_per_cylinder": [650, 910],
+      "max_kW_per_cylinder": [810, 1135],
+      "smcr_step_kW": 100,
+      "sfoc_curve": [[0.50, 172.0], [0.75, 170.5], [1.00, 177.0]],
+      "source": "Everllence Marine Engine Programme 2026, 2nd edition, p. 33; HPSCR Tier III, nominal L1 SFOC"
+    },
+    "endurance": {
+      "target_distance_nm": 16000,
+      "auxiliary_electrical_load_kW": 325.0,
+      "generator_efficiency": 0.94,
+      "auxiliary_sfoc_g_kWh": 205.0,
+      "consumption_margin_fraction": 0.10,
+      "maximum_fill_fraction": 0.98,
+      "fuel_density_t_m3": {"fuel_oil": 0.98, "diesel_oil": 0.85}
+    }
+  },
+  "design_assessment": {
+    "eedi": {
+      "main_fuel": "HFO",
+      "auxiliary_fuel": "MDO",
+      "apply_csr_correction": false
+    },
+    "cost": {
+      "price_year": 2026,
+      "price_basis": "课程 R2 人民币预算单价，按钢材吨位、主机功率、设备台套数及综合费用分项估算",
+      "scope": "费用范围为设备购置、建造、涂装、设计与试验的税前预算。融资与额外能效改造另计。",
+      "steel_mass_t": 6041.69,
+      "steel_mass_basis": "课程 R2 全船钢料估算，含次构件，区别于几何模型的船壳及主隔板统计",
+      "contingency_fraction": 0.10,
+      "items": [
+        {"category":"船体","name":"船体钢材","quantity_ref":"steel_mass_t","unit_price_CNY":5000},
+        {"category":"船体","name":"船体加工、装配和焊接","quantity_ref":"steel_mass_t","unit_price_CNY":7000},
+        {"category":"机电","name":"主机及轴系","quantity_ref":"engine_smcr_kW","unit_price_CNY":1800},
+        {"category":"机电","name":"主发电机组","quantity":3,"unit":"台","quantity_basis":"指导书配置","unit_price_CNY":1600000},
+        {"category":"机电","name":"应急发电机","quantity":1,"unit":"台","quantity_basis":"指导书配置","unit_price_CNY":450000},
+        {"category":"机电","name":"轮机辅机、组合锅炉与管系","quantity":1,"unit":"项","unit_price_CNY":18000000},
+        {"category":"机电","name":"电气、自动化、导航通信","quantity":1,"unit":"项","unit_price_CNY":9500000},
+        {"category":"舾装","name":"30 t 甲板吊机","quantity_ref":"crane_count","unit_price_CNY":3000000},
+        {"category":"舾装","name":"折叠舱口盖及液压装置","quantity_ref":"hatch_count","unit_price_CNY":1100000},
+        {"category":"舾装","name":"舾装与生活设施","quantity":1,"unit":"项","unit_price_CNY":13000000},
+        {"category":"制造与试验","name":"涂装材料与施工","quantity":1,"unit":"项","unit_price_CNY":9500000},
+        {"category":"制造与试验","name":"设计、试验与管理","quantity":1,"unit":"项","unit_price_CNY":10000000}
+      ]
+    }
+  },
   "drawings": {
+    "technical_specification": {
+      "mother_lightweight_t": 8650.0,
+      "ship_type": "钢质、单机单桨、尾机型双壳散货船，货舱区采用双舷侧结构。",
+      "service": "国际无限航区。中国籍，悬挂五星红旗，船籍港为上海。主要运输煤炭、谷物和矿砂，兼运钢材、木材等一般货物。",
+      "class_marks": [
+        "★CSA Bulk Carrier, Double Side Skin; CSR; BC-A (Holds Nos.2 & 4 may be Empty); COMPASS(R, D, F); GRAB [20]; ESP; In-Water Survey",
+        "★CSM AUTO-0; SCM"
+      ]
+    },
+    "arrangement": {
+      "hatch_length_fraction": 0.68,
+      "hatch_width_m": 16,
+      "hatch_coaming_m": 1.7,
+      "crane_swl_t": 30,
+      "crane_outreach_m": 28,
+      "crane_type": "单臂电动低液压甲板起重机",
+      "hoist_speed_m_min": [18,20],
+      "hatch_lock": "定位锁紧销",
+      "berth_decks": [
+        {"deck":"A 甲板","role":"普通船员","count":7},
+        {"deck":"B 甲板","role":"初级船员","count":7},
+        {"deck":"C 甲板","role":"中级船员","count":5},
+        {"deck":"C 甲板","role":"领航员","count":1},
+        {"deck":"D 甲板","role":"高级船员","count":3},
+        {"deck":"D 甲板","role":"船长级","count":2}
+      ],
+      "machinery": [{"id":"ME","name":"主机","x_m":[15.5,24.1],"y_m":[-2.4,2.4]},{"id":"DG1","name":"发电机 1","x_m":[8.8,11.9],"y_m":[-2.5,-0.45]},{"id":"DG2","name":"发电机 2","x_m":[8.8,11.9],"y_m":[0.45,2.5]},{"id":"DG3","name":"发电机 3","x_m":[12.4,15],"y_m":[-2.5,-0.45]},{"id":"BLR","name":"组合锅炉","x_m":[12.4,15],"y_m":[0.45,2.5]}]
+    },
     "template": "mother_35000",
     "structure_details": true,
     "types": [
@@ -74,6 +247,7 @@
     ]
   },
   "tasks": [
+    "principal_design",
     "geometry",
     "bonjean",
     "hydrostatics",
@@ -81,8 +255,12 @@
     "weights",
     "equilibrium",
     "stability",
+    "criteria",
     "longitudinal",
-    "report",
-    "drawings"
+    "hold_loads",
+    "drawings",
+    "powering",
+    "design_assessment",
+    "report"
   ]
 }

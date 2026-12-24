@@ -16,15 +16,15 @@ def half_width(section, z):
 
 def station_names(ctx, stations):
     source = ctx.data[1]['hull_offsets']['stations']
-    known = {round(float(longitudinal_x(s['x_m'],ctx.data[1]['dimensions'],ctx.data[2]['dimensions'])),7):s['station']
+    known = {round(float(longitudinal_x(s['x_m'],ctx.data[1]['dimensions'],ctx.data[3]['dimensions'])),7):s['station']
              for s in source}
-    lbp = ctx.data[2]['dimensions']['lbp_m']
+    lbp = ctx.data[3]['dimensions']['lbp_m']
     return [known.get(round(float(x), 7), f'{20*x/lbp:g}') for x in stations]
 
 
 def raised_edges(ctx, built=()):
     """型值表中已给出的艏艉楼和舷墙边线，仅作母型缩放参考。"""
-    scale=np.asarray(ctx.data[2]['scale_xyz'])
+    scale=np.asarray(ctx.data[3]['scale_xyz'])
     result=[]
     for key,ident,label,layer in [('poop','POOP_DECK','艉楼甲板边线','REF_3'),
                                    ('forecastle','FORECASTLE','艏楼甲板边线','REF_3'),
@@ -37,7 +37,7 @@ def raised_edges(ctx, built=()):
             z=row['cells'][key+'_height']['values_m']
             if y and z:
                 point=np.array([row['x_m'],y[0],z[0]])*scale
-                point[0]=longitudinal_x(row['x_m'],ctx.data[1]['dimensions'],ctx.data[2]['dimensions'])
+                point[0]=longitudinal_x(row['x_m'],ctx.data[1]['dimensions'],ctx.data[3]['dimensions'])
                 points.append(point)
             elif points:
                 if len(points)>1:result.append((label,np.array(points),layer))
@@ -50,7 +50,7 @@ def offsets_table(sheet, ctx, template, body, stations, names, scale):
     settings = template['lines']
     x0, top = np.array(settings['table_origin'])*scale
     width, height = settings['table_width']*scale, settings['table_height']*scale
-    dimensions = ctx.data[2]['dimensions']
+    dimensions = ctx.data[3]['dimensions']
     levels = np.r_[np.arange(1,10)*dimensions['depth_m']/14.6,
                    dimensions['design_draft_m'], np.arange(11,15)*dimensions['depth_m']/14.6]
     headers = ['ST.NO.', 'X', 'F.O.B.']+[f'{z*1000:.0f}' for z in levels]+['DECK Y', 'CL Z', 'DECK Z']
@@ -86,7 +86,7 @@ def offsets_table(sheet, ctx, template, body, stations, names, scale):
 
 
 def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttocks):
-    dimensions = ctx.data[2]['dimensions']
+    dimensions = ctx.data[3]['dimensions']
     lbp, beam, depth = (dimensions[k] for k in ('lbp_m','beam_m','depth_m'))
     source = template['source_dimensions']
     scale = max(lbp/source['lbp_m'],beam/source['beam_m'],depth/source['depth_m'],
@@ -205,6 +205,10 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
         row_y = y-(i+1)*2.4*scale
         sheet.text(label,(x,row_y),h*.9)
         sheet.text(f'{dimensions[key]*1000:.0f}',(x+17*scale,row_y),h*.9)
+    summer = ctx.principal_particulars.get('deadweight_balance', {}).get('draft_m')
+    if summer is not None:
+        sheet.text('拟定夏季吃水',(x,row_y-2.4*scale),h*.9)
+        sheet.text(f'{summer*1000:.0f}',(x+17*scale,row_y-2.4*scale),h*.9)
     note = '艏艉楼及舷墙按母型结构投影。' if parts else '艏艉楼及舷墙边线参考母型型值表。'
     sheet.text(note,(-7*scale,-29*scale),h*.72)
     sheet.save(ctx.output(13)/'lines_plan')
@@ -272,7 +276,7 @@ def lines_plan(out, name, dimensions, slicers, stations, waterlines, buttocks, b
 
 
 def run(ctx, drawing):
-    dimensions = ctx.data[2]['dimensions']
+    dimensions = ctx.data[3]['dimensions']
     stations, waterlines, buttocks = (drawing[key] for key in ('stations', 'waterlines', 'buttocks'))
     out = ctx.output(13)
     if drawing['template']:

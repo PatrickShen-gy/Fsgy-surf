@@ -4,7 +4,9 @@ import sys
 
 SOURCE = Path(__file__).resolve().parent.parent
 PROJECT = SOURCE.parent
+STAGE_DIRS = {}
 for directory in sorted(SOURCE.glob('[0-9][0-9]_*')):
+    STAGE_DIRS[int(directory.name[:2])] = directory.name
     sys.path.insert(0, str(directory))
 # Optional workspace-local dependencies; normal pip installations work as well.
 local_dependencies = PROJECT.parent / '.cad_deps'

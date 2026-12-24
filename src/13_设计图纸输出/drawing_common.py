@@ -1,4 +1,4 @@
-"""13: Draw editable 2-D design plans from the stage-02 hull and compartments."""
+"""13: Draw editable 2-D design plans from the stage-03 hull and compartments."""
 import html
 import os
 from pathlib import Path
@@ -21,6 +21,7 @@ LAYERS = {
     'BUTTOCKS': ('#79a6ff', 25), 'GRID': ('#8390a3', 9),
     'CENTER': ('#27e8ff', 13), 'CARGO': ('#46ff83', 25),
     'BALLAST': ('#27e8ff', 25), 'DOUBLE_BOTTOM': ('#ffbd4a', 25),
+    'TANK': ('#ffd384', 25), 'HATCH': ('#46ff83', 35), 'CRANE': ('#ffdf8b', 35),
     'MACHINERY': ('#e490ff', 25), 'PEAK': ('#c7d2e8', 25),
     'BULKHEAD': ('#ff64e5', 25), 'DIMENSIONS': ('#fff23b', 18),
     'TEXT': ('#fff23b', 18), 'ANNOTATION': ('#fff23b', 18),
@@ -71,7 +72,7 @@ class DrawingSlicer(MeshSlicer):
 
 
 def upperwork_parts(ctx):
-    geometry = ctx.data[2]
+    geometry = ctx.data[3]
     if 'upperworks_file' not in geometry:
         return []
     mesh = ctx.arrays(geometry['upperworks_file'])
@@ -301,12 +302,13 @@ def heading(sheet, title, name, dimensions, at):
 
 
 def block_layer(block):
-    return {'cargo': 'CARGO', 'ballast': 'BALLAST', 'double_bottom': 'DOUBLE_BOTTOM',
-            'machinery': 'MACHINERY', 'peak': 'PEAK'}[block['category']]
+    if block['category'] == 'tank' and block['purpose'] == 'ballast_water':
+        return 'BALLAST'
+    return BLOCK_LAYERS[block['category']]
 
 
 BLOCK_LAYERS = {'cargo': 'CARGO', 'ballast': 'BALLAST', 'double_bottom': 'DOUBLE_BOTTOM',
-                'machinery': 'MACHINERY', 'peak': 'PEAK'}
+                'machinery': 'MACHINERY', 'peak': 'PEAK', 'tank': 'TANK'}
 
 
 def hull_deck(ctx):
@@ -328,14 +330,20 @@ def model_cut(sheet,slice_class,ctx,axis,coordinate,offset,h):
     outer=slice_class(mesh['outer_vertices'][:,axes],mesh['hydro_faces']).section(coordinate)
     sheet.curves(outer.boundary,offset,'HULL')
     sheet.polyline([(outer.bounds[0]+offset[0],offset[1]),(outer.bounds[2]+offset[0],offset[1])],'CENTER')
-    spaces=ctx.arrays(ctx.data[2]['compartments_file'])
-    beam=ctx.data[2]['dimensions']['beam_m']
-    for block in ctx.data[2]['compartments']:
+    spaces=ctx.arrays(ctx.data[3]['compartments_file'])
+    beam=ctx.data[3]['dimensions']['beam_m']
+    blocks=ctx.data[3]['compartments']
+    peak_envelopes={b.get('parent') for b in blocks if b['purpose']=='ballast_water'}
+    for block in blocks:
         ident=block['id'];v=spaces[ident+'_vertices'];f=spaces[ident+'_faces']
         if not v[:,axis].min()<coordinate<v[:,axis].max():continue
         section=slice_class(v[:,axes],f).section(coordinate)
-        layer=BLOCK_LAYERS[block['category']]
+        if section.is_empty:
+            continue
+        layer=block_layer(block)
         sheet.curves(section.boundary,offset,layer)
+        if ident in peak_envelopes and block['category']=='peak':
+            continue
         point=np.array(section.representative_point().coords[0])+offset
         text_height=h*.8
         if block['category']=='ballast' and axis==2:

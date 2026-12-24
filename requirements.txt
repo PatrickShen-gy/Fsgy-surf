@@ -3,3 +3,6 @@ scipy>=1.10
 shapely>=2.1,<3
 ezdxf>=1.4
 fonttools>=4.0
+manifold3d>=4.0
+lxml>=5.0
+matplotlib>=3.8

@@ -7,7 +7,7 @@ from template_common import TEMPLATES, style_sheet, rectangle, leader, drawing_t
 
 
 def draw_section(sheet_class, slice_class, ctx, template, x):
-    geometry, mesh = ctx.data[2], ctx.geometry()
+    geometry, mesh = ctx.data[3], ctx.geometry()
     dimensions, layout = geometry['dimensions'], geometry['layout']
     beam, depth = dimensions['beam_m'], dimensions['depth_m']
     source = template['source_dimensions']
@@ -174,7 +174,7 @@ def run(ctx, drawing):
     if drawing['template']:
         active, details = draw_section(Sheet, DrawingSlicer, ctx, drawing['template'], x)
     else:
-        geometry = ctx.data[2]
+        geometry = ctx.data[3]
         spaces = ctx.arrays(geometry['compartments_file'])
         active = typical_section(ctx.output(13), drawing['name'], geometry['dimensions'], geometry,
                                  ctx.geometry(), spaces, x, drawing['height']*.65)

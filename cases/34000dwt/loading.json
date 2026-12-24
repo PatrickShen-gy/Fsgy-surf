@@ -1,5 +1,5 @@
 {
-  "description": "34 000 t 散货船装载工况，含满载、正常压载和隔舱重货的出港与到港状态。",
+  "description": "34 000 t 散货船六工况。出港主机燃油取 1690 t，按出到港吃水调整舱间货量。",
   "lightweight_components": [
     {
       "id": "LW_STERN",
@@ -174,780 +174,468 @@
       "KG_m": 10.2
     }
   ],
+  "supply_states": {
+    "departure": [
+      {
+        "id": "FOT_4_P",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_4_P",
+        "density_t_m3": 0.98,
+        "mass_t": 258.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FOT_4_S",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_4_S",
+        "density_t_m3": 0.98,
+        "mass_t": 258.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FOT_5_P",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_5_P",
+        "density_t_m3": 0.98,
+        "mass_t": 250.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FOT_5_S",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_5_S",
+        "density_t_m3": 0.98,
+        "mass_t": 250.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "HFO_ER_P",
+        "category": "Fuel Oil",
+        "geometry_id": "HFO_ER_P",
+        "density_t_m3": 0.98,
+        "mass_t": 337.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "HFO_ER_S",
+        "category": "Fuel Oil",
+        "geometry_id": "HFO_ER_S",
+        "density_t_m3": 0.98,
+        "mass_t": 337.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "MDO_P",
+        "category": "Diesel Oil",
+        "geometry_id": "MDO_P",
+        "density_t_m3": 0.85,
+        "mass_t": 60.8,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "MDO_S",
+        "category": "Diesel Oil",
+        "geometry_id": "MDO_S",
+        "density_t_m3": 0.85,
+        "mass_t": 60.8,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FW_P",
+        "category": "Fresh Water",
+        "geometry_id": "FW_P",
+        "density_t_m3": 1.0,
+        "mass_t": 146.8,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FW_S",
+        "category": "Fresh Water",
+        "geometry_id": "FW_S",
+        "density_t_m3": 1.0,
+        "mass_t": 146.8,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "LO_P",
+        "category": "Lubricating Oil",
+        "geometry_id": "LO_P",
+        "density_t_m3": 0.9,
+        "mass_t": 50.55,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "LO_S",
+        "category": "Lubricating Oil",
+        "geometry_id": "LO_S",
+        "density_t_m3": 0.9,
+        "mass_t": 50.55,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "SERVICE_P",
+        "category": "Service Tank Contents",
+        "geometry_id": "SERVICE_P",
+        "density_t_m3": 1.0,
+        "mass_t": 3.5,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "SERVICE_S",
+        "category": "Service Tank Contents",
+        "geometry_id": "SERVICE_S",
+        "density_t_m3": 1.0,
+        "mass_t": 3.5,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "CREW",
+        "category": "Crew and Effects",
+        "mass_t": 5.6,
+        "LCG_m": 14.87442,
+        "TCG_m": 0,
+        "KG_m": 25.0
+      },
+      {
+        "id": "PROVISIONS",
+        "category": "Provisions",
+        "mass_t": 18.0,
+        "LCG_m": 14.87442,
+        "TCG_m": 0,
+        "KG_m": 19.8
+      },
+      {
+        "id": "SPARES",
+        "category": "Spare Parts",
+        "mass_t": 20.0,
+        "LCG_m": 97.37786,
+        "TCG_m": 0,
+        "KG_m": 19.2
+      }
+    ],
+    "arrival": [
+      {
+        "id": "FOT_4_P",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_4_P",
+        "density_t_m3": 0.98,
+        "mass_t": 15.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FOT_4_S",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_4_S",
+        "density_t_m3": 0.98,
+        "mass_t": 15.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FOT_5_P",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_5_P",
+        "density_t_m3": 0.98,
+        "mass_t": 50.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FOT_5_S",
+        "category": "Fuel Oil",
+        "geometry_id": "FOT_5_S",
+        "density_t_m3": 0.98,
+        "mass_t": 50.0,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "HFO_ER_P",
+        "category": "Fuel Oil",
+        "geometry_id": "HFO_ER_P",
+        "density_t_m3": 0.98,
+        "mass_t": 13.35,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "HFO_ER_S",
+        "category": "Fuel Oil",
+        "geometry_id": "HFO_ER_S",
+        "density_t_m3": 0.98,
+        "mass_t": 13.35,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "MDO_P",
+        "category": "Diesel Oil",
+        "geometry_id": "MDO_P",
+        "density_t_m3": 0.85,
+        "mass_t": 6.2,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "MDO_S",
+        "category": "Diesel Oil",
+        "geometry_id": "MDO_S",
+        "density_t_m3": 0.85,
+        "mass_t": 6.2,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FW_P",
+        "category": "Fresh Water",
+        "geometry_id": "FW_P",
+        "density_t_m3": 1.0,
+        "mass_t": 25.8,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "FW_S",
+        "category": "Fresh Water",
+        "geometry_id": "FW_S",
+        "density_t_m3": 1.0,
+        "mass_t": 25.8,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "LO_P",
+        "category": "Lubricating Oil",
+        "geometry_id": "LO_P",
+        "density_t_m3": 0.9,
+        "mass_t": 25.4,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "LO_S",
+        "category": "Lubricating Oil",
+        "geometry_id": "LO_S",
+        "density_t_m3": 0.9,
+        "mass_t": 25.4,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "SERVICE_P",
+        "category": "Service Tank Contents",
+        "geometry_id": "SERVICE_P",
+        "density_t_m3": 1.0,
+        "mass_t": 27.9,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "SERVICE_S",
+        "category": "Service Tank Contents",
+        "geometry_id": "SERVICE_S",
+        "density_t_m3": 1.0,
+        "mass_t": 27.9,
+        "maximum_fill_fraction": 0.98
+      },
+      {
+        "id": "CREW",
+        "category": "Crew and Effects",
+        "mass_t": 5.6,
+        "LCG_m": 14.87442,
+        "TCG_m": 0,
+        "KG_m": 25.0
+      },
+      {
+        "id": "PROVISIONS",
+        "category": "Provisions",
+        "mass_t": 2.0,
+        "LCG_m": 14.87442,
+        "TCG_m": 0,
+        "KG_m": 19.8
+      },
+      {
+        "id": "SPARES",
+        "category": "Spare Parts",
+        "mass_t": 20.0,
+        "LCG_m": 97.37786,
+        "TCG_m": 0,
+        "KG_m": 19.2
+      }
+    ]
+  },
+  "cargo_plans": {
+    "homogeneous": [
+      {
+        "id": "CARGO_HOLD_1",
+        "category": "Cargo",
+        "geometry_id": "HOLD_1",
+        "density_t_m3": 0.8403361344537815,
+        "free_surface": false,
+        "hold_id": "HOLD_1",
+        "mass_t": 5393.285
+      },
+      {
+        "id": "CARGO_HOLD_2",
+        "category": "Cargo",
+        "geometry_id": "HOLD_2",
+        "density_t_m3": 0.8403361344537815,
+        "free_surface": false,
+        "hold_id": "HOLD_2",
+        "mass_t": 7382.562
+      },
+      {
+        "id": "CARGO_HOLD_3",
+        "category": "Cargo",
+        "geometry_id": "HOLD_3",
+        "density_t_m3": 0.8403361344537815,
+        "free_surface": false,
+        "hold_id": "HOLD_3",
+        "mass_t": 6868.993
+      },
+      {
+        "id": "CARGO_HOLD_4",
+        "category": "Cargo",
+        "geometry_id": "HOLD_4",
+        "density_t_m3": 0.8403361344537815,
+        "free_surface": false,
+        "hold_id": "HOLD_4",
+        "mass_t": 6282.267
+      },
+      {
+        "id": "CARGO_HOLD_5",
+        "category": "Cargo",
+        "geometry_id": "HOLD_5",
+        "density_t_m3": 0.8403361344537815,
+        "free_surface": false,
+        "hold_id": "HOLD_5",
+        "mass_t": 5815.993
+      }
+    ],
+    "alternate": [
+      {
+        "id": "CARGO_HOLD_1",
+        "category": "Cargo",
+        "geometry_id": "HOLD_1",
+        "density_t_m3": 3.0,
+        "free_surface": false,
+        "hold_id": "HOLD_1",
+        "mass_t": 8473.776492
+      },
+      {
+        "id": "CARGO_HOLD_3",
+        "category": "Cargo",
+        "geometry_id": "HOLD_3",
+        "density_t_m3": 3.0,
+        "free_surface": false,
+        "hold_id": "HOLD_3",
+        "mass_t": 12620.0
+      },
+      {
+        "id": "CARGO_HOLD_5",
+        "category": "Cargo",
+        "geometry_id": "HOLD_5",
+        "density_t_m3": 3.0,
+        "free_surface": false,
+        "hold_id": "HOLD_5",
+        "mass_t": 9476.476064
+      }
+    ]
+  },
+  "reference_checks": {
+    "minimum_forward_draft_m": 3.8,
+    "propeller_diameter_m": 5.3,
+    "shaft_center_z_m": 3.2,
+    "shaft_x_m": 0.0
+  },
   "cases": [
     {
       "case_id": "FULL_DEP",
       "description": "五舱满载出港",
-      "items": [
-        {
-          "id": "CARGO_HOLD_1",
-          "category": "Cargo",
-          "geometry_id": "HOLD_1",
-          "fill_fraction": 0.97401595816,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_1"
-        },
-        {
-          "id": "CARGO_HOLD_2",
-          "category": "Cargo",
-          "geometry_id": "HOLD_2",
-          "fill_fraction": 0.97401595816,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_2"
-        },
-        {
-          "id": "CARGO_HOLD_3",
-          "category": "Cargo",
-          "geometry_id": "HOLD_3",
-          "fill_fraction": 0.89689004757,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_3"
-        },
-        {
-          "id": "CARGO_HOLD_4",
-          "category": "Cargo",
-          "geometry_id": "HOLD_4",
-          "fill_fraction": 0.828157042,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_4"
-        },
-        {
-          "id": "CARGO_HOLD_5",
-          "category": "Cargo",
-          "geometry_id": "HOLD_5",
-          "fill_fraction": 0.828157042,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_5"
-        },
-        {
-          "id": "HFO",
-          "category": "Fuel Oil",
-          "mass_t": 1535.7,
-          "LCG_m": 42.32268,
-          "TCG_m": -0.15,
-          "KG_m": 12.4,
-          "FSM_tm": 233.92
-        },
-        {
-          "id": "MDO",
-          "category": "Diesel Oil",
-          "mass_t": 121.6,
-          "LCG_m": 11.13598,
-          "TCG_m": -3.17,
-          "KG_m": 9.29,
-          "FSM_tm": 149.8
-        },
-        {
-          "id": "FW",
-          "category": "Fresh Water",
-          "mass_t": 293.6,
-          "LCG_m": 2.50882,
-          "TCG_m": 0,
-          "KG_m": 12.34,
-          "FSM_tm": 159.36
-        },
-        {
-          "id": "LO",
-          "category": "Lubricating Oil",
-          "mass_t": 101.1,
-          "LCG_m": 12.62342,
-          "TCG_m": 4.87,
-          "KG_m": 7.77,
-          "FSM_tm": 56.99
-        },
-        {
-          "id": "MISC",
-          "category": "Service Tank Contents",
-          "mass_t": 7.0,
-          "LCG_m": 19.07892,
-          "TCG_m": -1.81,
-          "KG_m": 1.99,
-          "FSM_tm": 42.86
-        },
-        {
-          "id": "CREW",
-          "category": "Crew and Effects",
-          "mass_t": 5.6,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 25.0
-        },
-        {
-          "id": "PROVISIONS",
-          "category": "Provisions",
-          "mass_t": 18.0,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 19.8
-        },
-        {
-          "id": "SPARES",
-          "category": "Spare Parts",
-          "mass_t": 20.0,
-          "LCG_m": 97.37786,
-          "TCG_m": 0,
-          "KG_m": 19.2
-        }
-      ]
+      "supply_state": "departure",
+      "cargo_plan": "homogeneous"
     },
     {
       "case_id": "FULL_ARR",
       "description": "五舱满载到港",
-      "items": [
-        {
-          "id": "CARGO_HOLD_1",
-          "category": "Cargo",
-          "geometry_id": "HOLD_1",
-          "fill_fraction": 0.97401595816,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_1"
-        },
-        {
-          "id": "CARGO_HOLD_2",
-          "category": "Cargo",
-          "geometry_id": "HOLD_2",
-          "fill_fraction": 0.97401595816,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_2"
-        },
-        {
-          "id": "CARGO_HOLD_3",
-          "category": "Cargo",
-          "geometry_id": "HOLD_3",
-          "fill_fraction": 0.89689004757,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_3"
-        },
-        {
-          "id": "CARGO_HOLD_4",
-          "category": "Cargo",
-          "geometry_id": "HOLD_4",
-          "fill_fraction": 0.828157042,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_4"
-        },
-        {
-          "id": "CARGO_HOLD_5",
-          "category": "Cargo",
-          "geometry_id": "HOLD_5",
-          "fill_fraction": 0.828157042,
-          "density_t_m3": 0.8403361344537815,
-          "free_surface": false,
-          "hold_id": "HOLD_5"
-        },
-        {
-          "id": "HFO",
-          "category": "Fuel Oil",
-          "mass_t": 156.7,
-          "LCG_m": 43.0069,
-          "TCG_m": -0.16,
-          "KG_m": 10.03,
-          "FSM_tm": 233.92
-        },
-        {
-          "id": "MDO",
-          "category": "Diesel Oil",
-          "mass_t": 12.4,
-          "LCG_m": 11.29464,
-          "TCG_m": -2.61,
-          "KG_m": 7.47,
-          "FSM_tm": 149.8
-        },
-        {
-          "id": "FW",
-          "category": "Fresh Water",
-          "mass_t": 51.6,
-          "LCG_m": 4.28383,
-          "TCG_m": 0,
-          "KG_m": 8.25,
-          "FSM_tm": 159.36
-        },
-        {
-          "id": "LO",
-          "category": "Lubricating Oil",
-          "mass_t": 50.8,
-          "LCG_m": 16.80809,
-          "TCG_m": 2.45,
-          "KG_m": 5.88,
-          "FSM_tm": 56.99
-        },
-        {
-          "id": "MISC",
-          "category": "Service Tank Contents",
-          "mass_t": 55.8,
-          "LCG_m": 18.99959,
-          "TCG_m": -1.81,
-          "KG_m": 2.67,
-          "FSM_tm": 42.86
-        },
-        {
-          "id": "CREW",
-          "category": "Crew and Effects",
-          "mass_t": 5.6,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 25.0
-        },
-        {
-          "id": "PROVISIONS",
-          "category": "Provisions",
-          "mass_t": 2.0,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 19.8
-        },
-        {
-          "id": "SPARES",
-          "category": "Spare Parts",
-          "mass_t": 20.0,
-          "LCG_m": 97.37786,
-          "TCG_m": 0,
-          "KG_m": 19.2
-        },
-        {
-          "id": "BALLAST_DB_5",
-          "category": "Ballast Water",
-          "geometry_id": "DB_5",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_APT",
-          "category": "Ballast Water",
-          "mass_t": 339.3,
-          "LCG_m": 2.26091,
-          "TCG_m": 0,
-          "KG_m": 9.53,
-          "span_m": [
-            -3.2,
-            7.33404651
-          ]
-        }
-      ]
+      "supply_state": "arrival",
+      "cargo_plan": "homogeneous",
+      "ballast": {
+        "DB_5_P": 0.98,
+        "DB_5_S": 0.98,
+        "WBT_5_P": 0.3,
+        "WBT_5_S": 0.3,
+        "APT": 0.98
+      }
     },
     {
       "case_id": "BALLAST_DEP",
       "description": "正常压载出港",
-      "items": [
-        {
-          "id": "HFO",
-          "category": "Fuel Oil",
-          "mass_t": 1535.7,
-          "LCG_m": 42.32268,
-          "TCG_m": -0.15,
-          "KG_m": 12.4,
-          "FSM_tm": 233.92
-        },
-        {
-          "id": "MDO",
-          "category": "Diesel Oil",
-          "mass_t": 121.6,
-          "LCG_m": 11.13598,
-          "TCG_m": -3.17,
-          "KG_m": 9.29,
-          "FSM_tm": 149.8
-        },
-        {
-          "id": "FW",
-          "category": "Fresh Water",
-          "mass_t": 293.6,
-          "LCG_m": 2.50882,
-          "TCG_m": 0,
-          "KG_m": 12.34,
-          "FSM_tm": 159.36
-        },
-        {
-          "id": "LO",
-          "category": "Lubricating Oil",
-          "mass_t": 101.1,
-          "LCG_m": 12.62342,
-          "TCG_m": 4.87,
-          "KG_m": 7.77,
-          "FSM_tm": 56.99
-        },
-        {
-          "id": "MISC",
-          "category": "Service Tank Contents",
-          "mass_t": 7.0,
-          "LCG_m": 19.07892,
-          "TCG_m": -1.81,
-          "KG_m": 1.99,
-          "FSM_tm": 42.86
-        },
-        {
-          "id": "CREW",
-          "category": "Crew and Effects",
-          "mass_t": 5.6,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 25.0
-        },
-        {
-          "id": "PROVISIONS",
-          "category": "Provisions",
-          "mass_t": 18.0,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 19.8
-        },
-        {
-          "id": "SPARES",
-          "category": "Spare Parts",
-          "mass_t": 20.0,
-          "LCG_m": 97.37786,
-          "TCG_m": 0,
-          "KG_m": 19.2
-        },
-        {
-          "id": "BALLAST_DB_1",
-          "category": "Ballast Water",
-          "geometry_id": "DB_1",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_2",
-          "category": "Ballast Water",
-          "geometry_id": "DB_2",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_3",
-          "category": "Ballast Water",
-          "geometry_id": "DB_3",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_4",
-          "category": "Ballast Water",
-          "geometry_id": "DB_4",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_5",
-          "category": "Ballast Water",
-          "geometry_id": "DB_5",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_APT",
-          "category": "Ballast Water",
-          "mass_t": 339.3,
-          "LCG_m": 2.26091,
-          "TCG_m": 0,
-          "KG_m": 9.53,
-          "span_m": [
-            -3.2,
-            7.33404651
-          ]
-        },
-        {
-          "id": "BALLAST_FPT",
-          "category": "Ballast Water",
-          "mass_t": 774.2,
-          "LCG_m": 167.11905,
-          "TCG_m": 0,
-          "KG_m": 5.89,
-          "span_m": [
-            163.62260465,
-            175.06
-          ]
-        }
-      ],
+      "supply_state": "departure",
       "ballast": {
-        "WBT_1_P": 1,
-        "WBT_1_S": 1,
-        "WBT_2_P": 1,
-        "WBT_2_S": 1,
-        "WBT_3_P": 1,
-        "WBT_3_S": 1,
-        "WBT_4_P": 0.44400017005,
-        "WBT_4_S": 0.44400017005,
-        "WBT_5_P": 0.44416782482,
-        "WBT_5_S": 0.44416782482
+        "WBT_1_P": 0.98,
+        "WBT_1_S": 0.98,
+        "WBT_2_P": 0.98,
+        "WBT_2_S": 0.98,
+        "WBT_3_P": 0.98,
+        "WBT_3_S": 0.98,
+        "WBT_4_P": 0.98,
+        "WBT_4_S": 0.98,
+        "WBT_5_P": 0.98,
+        "WBT_5_S": 0.98,
+        "DB_1_P": 0.98,
+        "DB_1_S": 0.98,
+        "DB_2_P": 0.98,
+        "DB_2_S": 0.98,
+        "DB_3_P": 0.98,
+        "DB_3_S": 0.98,
+        "DB_4_P": 0.98,
+        "DB_4_S": 0.98,
+        "DB_5_P": 0.98,
+        "DB_5_S": 0.98,
+        "APT": 0.98,
+        "FPT": 0.98
       }
     },
     {
       "case_id": "BALLAST_ARR",
       "description": "正常压载到港",
-      "items": [
-        {
-          "id": "HFO",
-          "category": "Fuel Oil",
-          "mass_t": 156.7,
-          "LCG_m": 43.0069,
-          "TCG_m": -0.16,
-          "KG_m": 10.03,
-          "FSM_tm": 233.92
-        },
-        {
-          "id": "MDO",
-          "category": "Diesel Oil",
-          "mass_t": 12.4,
-          "LCG_m": 11.29464,
-          "TCG_m": -2.61,
-          "KG_m": 7.47,
-          "FSM_tm": 149.8
-        },
-        {
-          "id": "FW",
-          "category": "Fresh Water",
-          "mass_t": 51.6,
-          "LCG_m": 4.28383,
-          "TCG_m": 0,
-          "KG_m": 8.25,
-          "FSM_tm": 159.36
-        },
-        {
-          "id": "LO",
-          "category": "Lubricating Oil",
-          "mass_t": 50.8,
-          "LCG_m": 16.80809,
-          "TCG_m": 2.45,
-          "KG_m": 5.88,
-          "FSM_tm": 56.99
-        },
-        {
-          "id": "MISC",
-          "category": "Service Tank Contents",
-          "mass_t": 55.8,
-          "LCG_m": 18.99959,
-          "TCG_m": -1.81,
-          "KG_m": 2.67,
-          "FSM_tm": 42.86
-        },
-        {
-          "id": "CREW",
-          "category": "Crew and Effects",
-          "mass_t": 5.6,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 25.0
-        },
-        {
-          "id": "PROVISIONS",
-          "category": "Provisions",
-          "mass_t": 2.0,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 19.8
-        },
-        {
-          "id": "SPARES",
-          "category": "Spare Parts",
-          "mass_t": 20.0,
-          "LCG_m": 97.37786,
-          "TCG_m": 0,
-          "KG_m": 19.2
-        },
-        {
-          "id": "BALLAST_DB_1",
-          "category": "Ballast Water",
-          "geometry_id": "DB_1",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_2",
-          "category": "Ballast Water",
-          "geometry_id": "DB_2",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_3",
-          "category": "Ballast Water",
-          "geometry_id": "DB_3",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_4",
-          "category": "Ballast Water",
-          "geometry_id": "DB_4",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_DB_5",
-          "category": "Ballast Water",
-          "geometry_id": "DB_5",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_APT",
-          "category": "Ballast Water",
-          "mass_t": 339.3,
-          "LCG_m": 2.26091,
-          "TCG_m": 0,
-          "KG_m": 9.53,
-          "span_m": [
-            -3.2,
-            7.33404651
-          ]
-        }
-      ],
+      "supply_state": "arrival",
       "ballast": {
-        "WBT_1_P": 1,
-        "WBT_1_S": 1,
-        "WBT_2_P": 1,
-        "WBT_2_S": 1,
-        "WBT_3_P": 1,
-        "WBT_3_S": 1,
-        "WBT_4_P": 0.44400017005,
-        "WBT_4_S": 0.44400017005,
-        "WBT_5_P": 0.44416782482,
-        "WBT_5_S": 0.44416782482
+        "WBT_1_P": 0.98,
+        "WBT_1_S": 0.98,
+        "WBT_2_P": 0.98,
+        "WBT_2_S": 0.98,
+        "WBT_3_P": 0.98,
+        "WBT_3_S": 0.98,
+        "WBT_4_P": 0.98,
+        "WBT_4_S": 0.98,
+        "WBT_5_P": 0.98,
+        "WBT_5_S": 0.98,
+        "DB_1_P": 0.98,
+        "DB_1_S": 0.98,
+        "DB_2_P": 0.98,
+        "DB_2_S": 0.98,
+        "DB_3_P": 0.98,
+        "DB_3_S": 0.98,
+        "DB_4_P": 0.98,
+        "DB_4_S": 0.98,
+        "DB_5_P": 0.98,
+        "DB_5_S": 0.98,
+        "APT": 0.98,
+        "FPT": 0
       }
     },
     {
       "case_id": "ALT_DEP",
       "description": "隔舱重货（2、4号货舱空）出港",
-      "items": [
-        {
-          "id": "CARGO_HOLD_1",
-          "category": "Cargo",
-          "geometry_id": "HOLD_1",
-          "fill_fraction": 0.50932904613,
-          "density_t_m3": 3.0,
-          "free_surface": false,
-          "hold_id": "HOLD_1"
-        },
-        {
-          "id": "CARGO_HOLD_3",
-          "category": "Cargo",
-          "geometry_id": "HOLD_3",
-          "fill_fraction": 0.43995304402,
-          "density_t_m3": 3.0,
-          "free_surface": false,
-          "hold_id": "HOLD_3"
-        },
-        {
-          "id": "CARGO_HOLD_5",
-          "category": "Cargo",
-          "geometry_id": "HOLD_5",
-          "fill_fraction": 0.38611586328,
-          "density_t_m3": 3.0,
-          "free_surface": false,
-          "hold_id": "HOLD_5"
-        },
-        {
-          "id": "HFO",
-          "category": "Fuel Oil",
-          "mass_t": 1535.7,
-          "LCG_m": 42.32268,
-          "TCG_m": -0.15,
-          "KG_m": 12.4,
-          "FSM_tm": 233.92
-        },
-        {
-          "id": "MDO",
-          "category": "Diesel Oil",
-          "mass_t": 121.6,
-          "LCG_m": 11.13598,
-          "TCG_m": -3.17,
-          "KG_m": 9.29,
-          "FSM_tm": 149.8
-        },
-        {
-          "id": "FW",
-          "category": "Fresh Water",
-          "mass_t": 293.6,
-          "LCG_m": 2.50882,
-          "TCG_m": 0,
-          "KG_m": 12.34,
-          "FSM_tm": 159.36
-        },
-        {
-          "id": "LO",
-          "category": "Lubricating Oil",
-          "mass_t": 101.1,
-          "LCG_m": 12.62342,
-          "TCG_m": 4.87,
-          "KG_m": 7.77,
-          "FSM_tm": 56.99
-        },
-        {
-          "id": "MISC",
-          "category": "Service Tank Contents",
-          "mass_t": 7.0,
-          "LCG_m": 19.07892,
-          "TCG_m": -1.81,
-          "KG_m": 1.99,
-          "FSM_tm": 42.86
-        },
-        {
-          "id": "CREW",
-          "category": "Crew and Effects",
-          "mass_t": 5.6,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 25.0
-        },
-        {
-          "id": "PROVISIONS",
-          "category": "Provisions",
-          "mass_t": 18.0,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 19.8
-        },
-        {
-          "id": "SPARES",
-          "category": "Spare Parts",
-          "mass_t": 20.0,
-          "LCG_m": 97.37786,
-          "TCG_m": 0,
-          "KG_m": 19.2
-        }
-      ]
+      "supply_state": "departure",
+      "cargo_plan": "alternate",
+      "ballast": {"FPT": 0.98, "DB_1_P": 0.98, "DB_1_S": 0.98}
     },
     {
       "case_id": "ALT_ARR",
       "description": "隔舱重货（2、4号货舱空）到港",
-      "items": [
-        {
-          "id": "CARGO_HOLD_1",
-          "category": "Cargo",
-          "geometry_id": "HOLD_1",
-          "fill_fraction": 0.50932904613,
-          "density_t_m3": 3.0,
-          "free_surface": false,
-          "hold_id": "HOLD_1"
-        },
-        {
-          "id": "CARGO_HOLD_3",
-          "category": "Cargo",
-          "geometry_id": "HOLD_3",
-          "fill_fraction": 0.43995304402,
-          "density_t_m3": 3.0,
-          "free_surface": false,
-          "hold_id": "HOLD_3"
-        },
-        {
-          "id": "CARGO_HOLD_5",
-          "category": "Cargo",
-          "geometry_id": "HOLD_5",
-          "fill_fraction": 0.38611586328,
-          "density_t_m3": 3.0,
-          "free_surface": false,
-          "hold_id": "HOLD_5"
-        },
-        {
-          "id": "HFO",
-          "category": "Fuel Oil",
-          "mass_t": 156.7,
-          "LCG_m": 43.0069,
-          "TCG_m": -0.16,
-          "KG_m": 10.03,
-          "FSM_tm": 233.92
-        },
-        {
-          "id": "MDO",
-          "category": "Diesel Oil",
-          "mass_t": 12.4,
-          "LCG_m": 11.29464,
-          "TCG_m": -2.61,
-          "KG_m": 7.47,
-          "FSM_tm": 149.8
-        },
-        {
-          "id": "FW",
-          "category": "Fresh Water",
-          "mass_t": 51.6,
-          "LCG_m": 4.28383,
-          "TCG_m": 0,
-          "KG_m": 8.25,
-          "FSM_tm": 159.36
-        },
-        {
-          "id": "LO",
-          "category": "Lubricating Oil",
-          "mass_t": 50.8,
-          "LCG_m": 16.80809,
-          "TCG_m": 2.45,
-          "KG_m": 5.88,
-          "FSM_tm": 56.99
-        },
-        {
-          "id": "MISC",
-          "category": "Service Tank Contents",
-          "mass_t": 55.8,
-          "LCG_m": 18.99959,
-          "TCG_m": -1.81,
-          "KG_m": 2.67,
-          "FSM_tm": 42.86
-        },
-        {
-          "id": "CREW",
-          "category": "Crew and Effects",
-          "mass_t": 5.6,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 25.0
-        },
-        {
-          "id": "PROVISIONS",
-          "category": "Provisions",
-          "mass_t": 2.0,
-          "LCG_m": 14.87442,
-          "TCG_m": 0,
-          "KG_m": 19.8
-        },
-        {
-          "id": "SPARES",
-          "category": "Spare Parts",
-          "mass_t": 20.0,
-          "LCG_m": 97.37786,
-          "TCG_m": 0,
-          "KG_m": 19.2
-        },
-        {
-          "id": "BALLAST_DB_5",
-          "category": "Ballast Water",
-          "geometry_id": "DB_5",
-          "fill_fraction": 1,
-          "density_t_m3": 1.025,
-          "free_surface": true
-        },
-        {
-          "id": "BALLAST_APT",
-          "category": "Ballast Water",
-          "mass_t": 339.3,
-          "LCG_m": 2.26091,
-          "TCG_m": 0,
-          "KG_m": 9.53,
-          "span_m": [
-            -3.2,
-            7.33404651
-          ]
-        }
-      ]
+      "supply_state": "arrival",
+      "cargo_plan": "alternate",
+      "ballast": {
+        "FPT": 0.98,
+        "DB_1_P": 0.98,
+        "DB_1_S": 0.98,
+        "DB_5_P": 0.98,
+        "DB_5_S": 0.98,
+        "WBT_5_P": 0.3,
+        "WBT_5_S": 0.3,
+        "APT": 0.98
+      }
     }
   ]
 }

@@ -16,7 +16,8 @@ def main():
     parser.add_argument('case', nargs='?', type=Path, help='算例目录或 JSON 配置路径')
     parser.add_argument('--case', '-c', dest='case_name', help='cases 下的算例名，默认为 example')
     parser.add_argument('--list-cases', action='store_true', help='列出内置算例')
-    parser.add_argument('--force', action='store_true', help='强制重算所选任务及其依赖')
+    parser.add_argument('--no-export', action='store_true', help='只计算数据和网页，跳过课程交付文件')
+    parser.add_argument('--force' , action='store_true', help='强制重算所选任务及其依赖')
     parser.add_argument('--tasks', nargs='+', metavar='任务', help='临时指定本次计算任务')
     loading_options = parser.add_mutually_exclusive_group()
     loading_options.add_argument('--list-loading-cases', action='store_true',
@@ -48,9 +49,12 @@ def main():
                     print(f"{case['case_id']}\t{case.get('description', '')}")
             return
         context = run_case(case_path, force=args.force, tasks=args.tasks, loading_cases=args.loading_cases)
-        if all(number in context.data for number in range(1, 6)):
+        if all(number in context.data for number in range(1, 7)):
             report = generate_report(context.config_path)
-            print(f'01-05 report: {report}', flush=True)
+            print(f'01-06 report: {report}', flush=True)
+        if not args.no_export and len(context.data)==16 and (context.result_root/'16_综合报告'/'technical_specification.html').exists():
+            from publication import export
+            export(context.result_root)
     except (ValueError, KeyError, FileNotFoundError, RuntimeError) as error:
         parser.exit(1, f'Calculation failed: {error}\n')
 

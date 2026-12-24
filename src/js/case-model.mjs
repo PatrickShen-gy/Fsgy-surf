@@ -7,6 +7,7 @@ const numberList = (path, label, unit, settings = {}) =>
 
 export const TASK_OPTIONS = [
   option("input", "母型输入整理"),
+  option("principal_design", "主尺度确定与方案比较"),
   option("geometry", "船体几何重建"),
   option("bonjean", "邦戎曲线"),
   option("hydrostatics", "静水力计算"),
@@ -17,12 +18,15 @@ export const TASK_OPTIONS = [
   option("criteria", "风压、进水角与稳性限值"),
   option("longitudinal", "纵强度"),
   option("hold_loads", "许用货舱载荷核对"),
-  option("report", "综合报告"),
   option("drawings", "设计图纸"),
+  option("powering", "机桨匹配与续航"),
+  option("design_assessment", "EEDI 与建造成本"),
+  option("report", "综合报告"),
 ];
 
 const defaultTasks = ["geometry", "bonjean", "hydrostatics", "compartments", "report"];
-const loadingTasks = new Set(["weights", "equilibrium", "stability", "criteria", "longitudinal", "hold_loads"]);
+const poweringTasks = new Set(["powering", "design_assessment"]);
+const loadingTasks = new Set(["weights", "equilibrium", "stability", "criteria", "longitudinal", "hold_loads", ...poweringTasks]);
 const drawingTypes = [
   option("lines_plan", "型线图"),
   option("typical_section", "典型横剖面图"),
@@ -46,18 +50,39 @@ export const FIELD_GROUPS = [
     ],
   },
   {
-    id: "dimensions", title: "目标主尺度",
-    description: "主尺度可留空，由计算程序按母型比例推算。",
+    id: "sizing", title: "02 主尺度确定与方案比较",
+    description: "自动模式比较 A～D。半自动模式按下方锁定项计算 E。手动模式保留输入值。可单独勾选主尺度任务预览结果。",
+    fields: [
+      { path: "design.sizing.mode", label: "确定方式", type: "select", defaultValue: "manual",
+        options: [option("manual", "手动输入"), option("semi", "半自动（锁定部分参数）"), option("auto", "自动推荐")] },
+      { path: "design.sizing.condition", label: "达到目标载重量的条件", type: "select", defaultValue: "summer",
+        options: [option("summer", "反算夏季吃水"), option("design", "设计吃水"), option("scantling", "结构吃水")] },
+      { path: "design.sizing.locked", label: "半自动锁定项", type: "choices",
+        options: dimensionLabels.map(([key,label]) => option(key,label)),
+        defaultValue: ["beam_m","depth_m","design_draft_m","scantling_draft_m"] },
+      positiveNumber("design.sizing.reference.displacement_t","母型结构吃水排水量","t"),
+      positiveNumber("design.sizing.reference.density_t_m3","母型水密度","t/m³"),
+      positiveNumber("design.sizing.reference.steel_t","母型钢料","t"),
+      positiveNumber("design.sizing.reference.outfit_t","母型舾装","t"),
+      positiveNumber("design.sizing.reference.machinery_t","母型机电","t"),
+      positiveNumber("design.sizing.noncargo_t","满载出港非货载重","t"),
+      positiveNumber("design.sizing.stowage_m3_t","积载因数","m³/t"),
+    ],
+  },
+  {
+    id: "dimensions", title: "手动主尺度与锁定值",
+    description: "半自动只使用锁定项，空值按母型补齐。自动模式下这组值仅供手动方案对照。",
     fields: dimensionLabels.map(([key, label]) => positiveNumber("design.target_dimensions." + key, label, "m")),
   },
   {
     id: "parameters", title: "目标设计参数",
-    description: "排水量、载重量和方形系数以结构吃水为基准。",
+    description: "目标载重量供三种模式共用。其余参数供手动方案使用，自动与半自动模式由程序估算空船重量。",
     fields: [
-      positiveNumber("design.target_parameters.displacement_t", "排水量 Δ", "t"),
+      positiveNumber("design.target_deadweight_t", "目标载重量", "t"),
       positiveNumber("design.target_parameters.lightweight_t", "空船重量 LW₀", "t"),
-      positiveNumber("design.target_parameters.deadweight_t", "载重量 DW", "t"),
-      positiveNumber("design.target_parameters.block_coefficient", "方形系数 Cb", "", { max: 1 }),
+      positiveNumber("design.target_parameters.displacement_t", "结构吃水排水量 Δ", "t"),
+      positiveNumber("design.target_parameters.deadweight_t", "结构吃水载重量 DW", "t"),
+      positiveNumber("design.target_parameters.block_coefficient", "结构吃水方形系数 Cb", "", { max: 1 }),
     ],
   },
   {
@@ -66,6 +91,14 @@ export const FIELD_GROUPS = [
     fields: [
       { path: "tasks", label: "计算任务", type: "choices", options: TASK_OPTIONS, defaultValue: defaultTasks, nonempty: true },
     ],
+  },
+  {
+    id: "powering", title: "机桨匹配与续航",
+    fields: [{ path: "powering", label: "阻力、主机、螺旋桨及续航设置", type: "json", shape: "object" }],
+  },
+  {
+    id: "design_assessment", title: "EEDI 与建造成本",
+    fields: [{ path: "design_assessment", label: "EEDI 参考状态、燃料及建造预算", type: "json", shape: "object" }],
   },
   {
     id: "mother", title: "母型图纸",
@@ -151,6 +184,10 @@ export const FIELD_GROUPS = [
       positiveNumber("compartments.top_slope_end_m", "顶边舱斜壁结束高度", "m"),
       { path: "compartments.spans", label: "舱室纵向区段", type: "json", shape: "array", hint: "按机舱、5 号货舱至 1 号货舱的顺序填写。" },
       { path: "compartments.purposes", label: "舱室用途", type: "json", shape: "object", hint: "键为舱室编号，值为用途代码。" },
+      positiveNumber("compartments.double_bottom_tunnel_width_m", "双层底中心通道宽度", "m"),
+      { path: "compartments.side_ballast_tops_m", label: "边压载舱顶高度", type: "json", shape: "object" },
+      { path: "compartments.net_volume_ratios", label: "净容积系数", type: "json", shape: "object" },
+      { path: "compartments.tanks", label: "独立液舱截面与位置", type: "json", shape: "array" },
     ],
   },
   {
@@ -184,6 +221,7 @@ export const FIELD_GROUPS = [
       numberList("drawings.buttocks_m", "纵剖半宽列表", "m", { min: 0 }),
       { path: "drawings.section_x_m", label: "典型横剖面位置", unit: "m", type: "number" },
       positiveNumber("drawings.plan_z_m", "水平剖面高度", "m"),
+      { path: "drawings.arrangement", label: "舱口、吊机、铺位及机舱设备布置", type: "json", shape: "object" },
     ],
   },
 ];
@@ -344,6 +382,15 @@ export function validateCase(config) {
     add("mother_ship.adapter", "母型图纸适配器须为 mother_ship_offsets_v1。");
   }
   const method = getFieldValue(config, "design.method");
+  const mode = getFieldValue(config, "design.sizing.mode") ?? "manual";
+  if (mode !== "manual") {
+    if (!getFieldValue(config, "design.target_deadweight_t")) {
+      add("design.target_deadweight_t", "自动与半自动模式需要目标载重量。");
+    }
+    for (const field of fields.filter(f => f.path.startsWith("design.sizing.reference."))) {
+      if (!getFieldValue(config, field.path)) add(field.path, "请填写" + field.label + "。");
+    }
+  }
   if (!record(config.design) || (method !== undefined && method !== "affine")) {
     add("design.method", "算例须包含 design 对象，设计方法须为 affine。");
   }
@@ -401,6 +448,14 @@ export function validateCase(config) {
     const envelopes = getFieldValue(config, "hold_loads.envelopes");
     if (tasks.includes("hold_loads") && (!Array.isArray(envelopes) || !envelopes.length)) {
       add("hold_loads.envelopes", "许用货舱载荷核对需要至少一条载荷曲线。");
+    }
+    if (tasks.some(task => poweringTasks.has(task)) && !["ballast_case_id", "voyage_departure_case_id", "voyage_arrival_case_id"]
+      .every(key => typeof config.powering?.[key] === "string" && config.powering[key].trim())) {
+      add("powering", "请填写压载、满载出港和到港工况编号。");
+    }
+    if (tasks.includes("design_assessment") &&
+        (!record(config.design_assessment?.eedi) || !record(config.design_assessment?.cost))) {
+      add("design_assessment", "请填写 EEDI 和建造成本设置。");
     }
   }
   if (record(config.loading)) {

@@ -1,15 +1,17 @@
 """Case configuration, relative paths and user-provided loading data."""
 from pathlib import Path, PureWindowsPath
 import math
+from fsgy_surf import STAGE_DIRS
 from fsgy_surf.io.files import read_json
 
 TASKS = {
-    'input': 1, 'geometry': 2, 'bonjean': 3, 'hydrostatics': 4,
-    'compartments': 5, 'weights': 6, 'equilibrium': 7, 'stability': 8,
-    'criteria': 9, 'longitudinal': 10, 'hold_loads': 11, 'report': 12, 'drawings': 13,
+    'input': 1, 'principal_design': 2, 'geometry': 3, 'bonjean': 4, 'hydrostatics': 5,
+    'compartments': 6, 'weights': 7, 'equilibrium': 8, 'stability': 9,
+    'criteria': 10, 'longitudinal': 11, 'hold_loads': 12, 'drawings': 13,
+    'powering': 14, 'design_assessment': 15, 'report': 16,
 }
-CASE_OUTPUT_NAMES = {'by-config', 'run.json', 'report_01_05.html',
-                     *(f'{number:02d}' for number in TASKS.values())}
+CASE_OUTPUT_NAMES = {'by-config', 'run.json', 'report_01_06.html',
+                     *STAGE_DIRS.values(), *(f'{number:02d}' for number in TASKS.values())}
 
 
 def positive(value, name, allow_zero=False):
@@ -72,6 +74,13 @@ def load_case(path):
     if design.get('method', 'affine') != 'affine':
         raise ValueError('Supported design method: affine')
     target = design.setdefault('target_dimensions', {})
+    sizing = design.get('sizing', {})
+    if sizing.get('mode', 'manual') not in ('manual', 'semi', 'auto'):
+        raise ValueError('主尺度模式应选 manual、semi 或 auto。')
+    if sizing.get('condition', 'summer') not in ('summer', 'design', 'scantling'):
+        raise ValueError('载重条件应选 summer、design 或 scantling。')
+    if sizing.get('mode', 'manual') != 'manual' and not design.get('target_deadweight_t'):
+        raise ValueError('自动和半自动定尺度需要目标载重量。')
     dimensions = ('loa_m', 'lbp_m', 'beam_m', 'depth_m', 'design_draft_m', 'scantling_draft_m')
     if not isinstance(target, dict):
         raise ValueError('design.target_dimensions must be an object')
@@ -89,6 +98,8 @@ def load_case(path):
             positive(parameters[key], f'design.target_parameters.{key}')
     if parameters.get('block_coefficient', 0) > 1:
         raise ValueError('block_coefficient must not exceed 1')
+    if 'target_deadweight_t' in design:
+        positive(design['target_deadweight_t'], 'design.target_deadweight_t')
     environment = config.setdefault('environment', {})
     environment.setdefault('water_density_t_m3', 1.025)
     positive(environment['water_density_t_m3'], 'water_density_t_m3')
@@ -124,7 +135,7 @@ def load_case(path):
         raise ValueError('drawings.revision must be a relative directory path')
     revision_path = PureWindowsPath(revision)
     if revision_path.anchor or '..' in revision_path.parts:
-        raise ValueError('drawings.revision must be relative to results/13')
+        raise ValueError('drawings.revision must be relative to results/13_设计图纸输出')
     if revision:
         settings['revision'] = revision_path.as_posix()
     loading = read_loading(path, config.get('loading'))

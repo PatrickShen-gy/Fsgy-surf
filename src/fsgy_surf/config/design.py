@@ -85,7 +85,7 @@ def lightweight_value(config):
 
 
 def principal_summary(ctx, scantling_point=None):
-    dimensions = ctx.data[2]['dimensions']
+    dimensions = ctx.data[3]['dimensions']
     ts = dimensions['scantling_draft_m']
     design = ctx.config['design']
     requested_dimensions = design.get('target_dimensions', {})
@@ -112,9 +112,42 @@ def principal_summary(ctx, scantling_point=None):
     mass_error = None
     if displacement is not None and lightweight is not None and deadweight is not None:
         mass_error = displacement - lightweight - deadweight
-    return dict(reference_draft_m=ts, water_density_t_m3=rho, inputs=requested_parameters,
-                calculated=calculated, lightweight_source=light_source, rows=rows,
-                input_mass_balance_error_t=mass_error, displacement_implied_by_input_cb_t=cb_displacement,
-                input_displacement_minus_cb_implied_t=None if displacement is None or cb_displacement is None
-                else displacement - cb_displacement,
-                cb_basis='Moulded volume / (LBP * B * Ts)')
+    summary = dict(reference_draft_m=ts, water_density_t_m3=rho, inputs=requested_parameters,
+                   calculated=calculated, lightweight_source=light_source, rows=rows,
+                   input_mass_balance_error_t=mass_error, displacement_implied_by_input_cb_t=cb_displacement,
+                   input_displacement_minus_cb_implied_t=None if displacement is None or cb_displacement is None
+                   else displacement - cb_displacement,
+                   cb_basis='Moulded volume / (LBP * B * Ts)')
+    if 'target_deadweight_t' in design:
+        summary['deadweight_balance'] = deadweight_balance(ctx, point, light, rows)
+    return summary
+
+
+def deadweight_balance(ctx, scantling_point, lightweight_t, rows):
+    if lightweight_t is None or lightweight_t <= 0:
+        raise ValueError('载重量反算需要空船重量，请填写 design.target_parameters.lightweight_t 或全局空船重量。')
+    target = float(ctx.config['design']['target_deadweight_t'])
+    required = lightweight_t + target
+    point, limit, iterations = ctx.hydro().solve_upright_draft(required, scantling_point)
+    draft = point['draft_m'] if point else None
+    displacement = point['DISP'] if point else None
+    deadweight = displacement - lightweight_t if point else None
+    margin = scantling_point['DISP'] - required
+    cb = point['CB'] if point else None
+    for key, label, unit, supplied, value in (
+        ('target_deadweight_t', '目标载重量', 't', target, deadweight),
+        ('target_displacement_t', '目标载重平浮排水量', 't', required, displacement),
+        ('target_draft_m', '目标载重平浮吃水', 'm', None, draft),
+        ('target_draft_cb', '目标载重平浮方形系数 Cb', '—', None, cb),
+        ('scantling_deadweight_margin_t', '结构吃水载重余量', 't', None, margin),
+    ):
+        rows.append(dict(parameter=key, label=label, unit=unit, input_value=supplied,
+                         calculated_value=value, adopted_value=value,
+                         difference=None if supplied is None or value is None else value - supplied))
+    return dict(status='balanced' if point else 'above_limit',
+                target_deadweight_t=target, lightweight_t=lightweight_t,
+                required_displacement_t=required, displacement_t=displacement, deadweight_t=deadweight,
+                draft_m=draft, block_coefficient=cb, iterations=iterations,
+                residual_t=None if point is None else displacement - required,
+                upper_draft_m=limit['draft_m'], upper_deadweight_t=limit['DISP'] - lightweight_t,
+                scantling_deadweight_margin_t=margin)

@@ -22,6 +22,9 @@ import webbrowser
 
 WEB = Path(__file__).resolve().parent
 PROJECT = WEB.parents[1]
+sys.path.insert(0, str(PROJECT / 'src'))
+from fsgy_surf import STAGE_DIRS
+
 CASES = PROJECT / 'cases'
 RUNS = PROJECT / 'web-runs'
 STATIC_FILES = {
@@ -107,7 +110,7 @@ def drawing_revision(config):
         part.endswith(('.', ' ')) or re.search(r'[<>:"|?*\x00-\x1f]', part)
         for part in revision_path.parts
     ):
-        raise ValueError('图纸修订目录必须位于 results/13 下，并使用有效的目录名。')
+        raise ValueError('图纸修订目录必须位于 results/13_设计图纸输出 下，并使用有效的目录名。')
 
     return revision_path
 
@@ -131,9 +134,9 @@ def calculation_key(config, payload):
     source = PROJECT / 'src'
     code = [PROJECT / 'main.py']
     for folder in sorted(source.iterdir()):
-        if folder.is_dir() and (folder.name == 'fsgy_surf' or re.match(r'^\d{2}_', folder.name)):
+        if folder.is_dir() and (folder.name in ('fsgy_surf','publication') or re.match(r'^\d{2}_', folder.name)):
             code.extend(sorted(path for path in folder.rglob('*')
-                               if path.suffix in {'.py', '.html', '.json', '.dxf'} and path.is_file()))
+                               if path.suffix in {'.py', '.html', '.json', '.dxf', '.tex'} and path.is_file()))
     inputs = dict(config['mother_ship']['drawings'])
     if isinstance(config.get('loading'), str):
         inputs['loading'] = config['loading']
@@ -161,7 +164,8 @@ def saved_run_directories():
 
 
 def result_stages(directory):
-    return {row['stage'] for row in read_json(directory / 'results' / 'run.json')['stages']}
+    info = read_json(directory / 'results' / 'run.json')
+    return {r['stage'] for r in info['stages']} if info.get('status')=='success' else set()
 
 
 def intact_results(directory, payload):
@@ -170,9 +174,9 @@ def intact_results(directory, payload):
         if case.resolve() != case or case.read_text(encoding='utf-8') != payload:
             return False
         stages = result_stages(directory)
-        if not stages or not stages <= set(range(1, 14)):
+        if not stages or not stages <= set(range(1, 17)):
             return False
-        if set(range(1, 6)) <= stages and not (directory / 'results' / 'report_01_05.html').is_file():
+        if set(range(1, 7)) <= stages and not (directory / 'results' / 'report_01_06.html').is_file():
             return False
         for stage in stages:
             manifest = read_json(directory / 'cache' / f'{stage:02d}' / 'stage.json')
@@ -193,8 +197,8 @@ def legacy_status(directory, log):
         stages = result_stages(directory)
     except (OSError, ValueError, TypeError, KeyError):
         stages = set()
-    if set(range(1, 6)) <= stages:
-        if last.startswith('01-05 report: ') and (directory / 'results' / 'report_01_05.html').is_file():
+    if set(range(1, 7)) <= stages:
+        if last.startswith('01-06 report: ') and (directory / 'results' / 'report_01_06.html').is_file():
             return 'succeeded', None
     elif stages and last.startswith('Results: '):
         return 'succeeded', None
@@ -252,16 +256,26 @@ class Run:
             log = ''.join(self.log)
 
         files = [(Path('case.json'), '本次运行配置')]
-        if status != 'running':
+        if status not in ('running','failed','error'):
             files.extend([
-                (Path('results/12/report.html'), '综合计算报告'),
-                (Path('results/report_01_05.html'), '01–05 计算报告'),
-                (Path('results/13', *self.revision.parts, 'index.html'), '设计图纸与 DXF 下载'),
-                (Path('results/02/ship.html'), '三维船体'),
+                (Path('results', STAGE_DIRS[16], 'report.html'), '综合计算报告'),
+                (Path('results', STAGE_DIRS[2], 'principal_design.html'), '主尺度确定与方案比较'),
+                (Path('results', STAGE_DIRS[2], 'comparison.csv'), '主尺度方案表'),
+                (Path('results', STAGE_DIRS[2], 'iterations.csv'), '主尺度迭代记录'),
+                (Path('results', STAGE_DIRS[16], 'technical_specification.html'), '技术规格书'),
+                (Path('results/report_01_06.html'), '01–06 计算报告'),
+                (Path('results', STAGE_DIRS[5], 'principal_particulars.csv'), '主尺度与载重量核对'),
+                (Path('results', STAGE_DIRS[10], 'intact_stability.html'), '完整稳性'),
+                (Path('results', STAGE_DIRS[14], 'performance.html'), '机桨匹配与续航'),
+                (Path('results', STAGE_DIRS[15], 'assessment.html'), 'EEDI 与建造成本'),
+                (Path('results', STAGE_DIRS[13], *self.revision.parts, 'index.html'), '设计图纸与 DXF 下载'),
+                (Path('results', STAGE_DIRS[3], 'ship.html'), '三维船体'),
                 (Path('results/run.json'), '运行记录'),
             ])
+            directory = self.directory/'results'/'交付成果'
+            files.extend((f.relative_to(self.directory),f.name) for f in sorted(directory.glob('*')) if f.is_file())
         artifacts = [
-            {'label': label, 'url': f'/runs/{self.directory.name}/{quote(path.as_posix())}'}
+            {'label' : label, 'url': f'/runs/{self.directory.name}/{quote(path.as_posix())}'}
             for path, label in files if (self.directory / path).is_file()
         ]
         return {'name': self.name or self.directory.name, 'status': status, 'error': error,

@@ -17,6 +17,19 @@ def table(rows):
         for row in rows) + '</tbody></table></div>'
 
 
+def deadweight_balance_note(particulars):
+    balance = particulars.get('deadweight_balance')
+    if balance is None:
+        return ''
+    if balance['draft_m'] is None:
+        return (f'<p class="note">目标载重量 {balance["target_deadweight_t"]:.2f} t。'
+                f'上限吃水 {balance["upper_draft_m"]:.3f} m 对应载重量 '
+                f'{balance["upper_deadweight_t"]:.2f} t，当前船型在该吃水范围内无法达到目标。</p>')
+    return (f'<p class="note">以现有船体平浮反算，目标载重量 '
+            f'{balance["target_deadweight_t"]:.2f} t 对应吃水 {balance["draft_m"]:.3f} m，'
+            f'迭代 {balance["iterations"]} 次，排水量残差 {balance["residual_t"]:.3g} t。</p>')
+
+
 def chart(title, series, xlabel, ylabel):
     points = [(float(x), float(y)) for _, xs, ys in series for x, y in zip(xs, ys)
               if y is not None and math.isfinite(float(y))]

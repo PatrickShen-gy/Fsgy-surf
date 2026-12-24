@@ -3,33 +3,40 @@ from pathlib import Path
 from importlib import import_module
 import time
 import numpy as np
-from fsgy_surf import SOURCE
+from fsgy_surf import SOURCE, STAGE_DIRS
 from fsgy_surf.config.case import TASKS, case_directory, load_case
 from fsgy_surf.config.design import lightweight_value
 from fsgy_surf.io.files import digest, fingerprint, read_json, save_json
 
 MODULES = {
-    1: 'read_dxf', 2: 'cad_reconstruction', 3: 'bonjean_calculation',
-    4: 'hydrostatics_calculation', 5: 'tank_capacity_calculation',
-    6: 'weight_cg_calculation', 7: 'equilibrium_calculation',
-    8: 'stability_calculation', 9: 'stability_criteria',
-    10: 'longitudinal_strength', 11: 'hold_mass_check', 12: 'run_pipeline',
-    13: 'design_drawings',
+    1: 'read_dxf', 2: 'principal_design', 3: 'cad_reconstruction', 4: 'bonjean_calculation',
+    5: 'hydrostatics_calculation', 6: 'tank_capacity_calculation',
+    7: 'weight_cg_calculation', 8: 'equilibrium_calculation',
+    9: 'stability_calculation', 10: 'stability_criteria',
+    11: 'longitudinal_strength', 12: 'hold_mass_check', 13: 'design_drawings',
+    14: 'powering', 15: 'design_assessment', 16: 'run_pipeline',
 }
-DEPENDENCIES = {1: [], 2: [1], 3: [2], 4: [2], 5: [2], 6: [5],
-                7: [6], 8: [7], 9: [8], 10: [7], 11: [7], 12: [], 13: [2]}
+DEPENDENCIES = {1: [], 2: [1], 3: [2], 4: [3], 5: [3], 6: [3], 7: [6],
+                8: [7], 9: [8], 10: [9], 11: [8], 12: [8], 13: [3], 14: [5, 8],
+                15: [14], 16: []}
 CONFIG_KEYS = {
-    1: ['mother_ship'], 2: ['design', 'mesh', 'compartments'],
-    3: ['bonjean'], 4: ['hydrostatics', 'environment', 'design'],
-    5: ['capacity', 'environment'],
-    6: ['loading', 'environment', 'design'], 7: ['environment'], 8: ['stability', 'environment'],
-    9: ['criteria', 'environment'], 10: ['longitudinal', 'environment'],
-    11: ['hold_loads'], 12: ['name', 'tasks'],
+    1: ['mother_ship'], 2: ['name', 'design', 'mesh', 'environment', 'compartments', 'powering', 'design_assessment', 'hydrostatics'],
+    3: ['design', 'mesh', 'compartments'],
+    4: ['bonjean'], 5: ['hydrostatics', 'environment', 'design'],
+    6: ['capacity', 'environment'],
+    7: ['loading', 'environment', 'design'], 8: ['environment', 'design'], 9: ['stability', 'environment'],
+    10: ['name', 'criteria', 'environment'], 11: ['longitudinal', 'environment'],
+    12: ['hold_loads'], 
     13: ['name', 'drawings', 'design', 'environment'],
+    14: ['name', 'powering'],
+    15: ['name', 'design_assessment'], 16: ['name', 'tasks'],
 }
 # Some stages use a numerical class from another stage without needing its output table.
 # Track those code dependencies separately from the calculation/data dependencies.
-CODE_DEPENDENCIES = {4: [3], 5: [4], 7: [4], 8: [4], 10: [3], 13: [4]}
+CODE_DEPENDENCIES = {2: [3, 5, 16, 14, 15], 3: [4], 5: [4], 6: [5], 8: [5], 9: [5], 10: [16, 13], 11: [4], 13: [5, 16], 14: [16],
+                     15: [14]}
+POWERING_CASE_KEYS = ('ballast_case_id', 'voyage_departure_case_id', 'voyage_arrival_case_id')
+POWERING_TASKS = ('powering', 'design_assessment')
 
 
 def code_files(number):
@@ -41,7 +48,8 @@ def code_files(number):
                 include(dependency)
     include(number)
     files = [p for n in stages for folder in SOURCE.glob(f'{n:02d}_*')
-             for p in folder.iterdir() if p.suffix in ('.py', '.html')]
+             for p in folder.iterdir() if (n != 16 or number == 16 or p.name in ('report_layout.py', 'freeboard.py'))
+             and p.suffix in ('.py', '.html', '.json')]
     if number == 13:
         files.extend(p for root in SOURCE.glob('13_*/templates') for p in root.rglob('*')
                      if p.is_file() and p.suffix in ('.json', '.dxf'))
@@ -75,7 +83,7 @@ class Context:
         return path
 
     def output(self, number):
-        path = self.result_root / f'{number:02d}'
+        path = self.result_root / STAGE_DIRS[number]
         if number == 13:
             path = path / self.config.get('drawings', {}).get('revision', '')
         path.mkdir(parents=True, exist_ok=True)
@@ -89,7 +97,7 @@ class Context:
         return self._arrays[key]
 
     def geometry(self):
-        return self.arrays(self.data[2]['mesh_file'])
+        return self.arrays(self.data[3]['mesh_file'])
 
     def slicer(self):
         if self._slicer is None:
@@ -102,9 +110,9 @@ class Context:
         if self._hydro is None:
             from hydrostatics_calculation import HydrostaticCalculator
             env = self.config['environment']
-            dimensions = self.data[2]['dimensions']
+            dimensions = self.data[3]['dimensions']
             self._hydro = HydrostaticCalculator.from_npz(
-                self.data[2]['mesh_file'], lbp=dimensions['lbp_m'],
+                self.data[3]['mesh_file'], lbp=dimensions['lbp_m'],
                 beam=dimensions['beam_m'], xref=dimensions['lbp_m'] / 2,
                 rho=env['water_density_t_m3'],
                 shell_thickness=env['hydro_shell_thickness_mm'] / 1000)
@@ -113,19 +121,19 @@ class Context:
     def tank(self, ident):
         if ident not in self._tanks:
             from tank_capacity_calculation import TankCalculator
-            mesh = self.arrays(self.data[2]['compartments_file'])
+            mesh = self.arrays(self.data[3]['compartments_file'])
             if ident + '_vertices' not in mesh:
                 raise ValueError(f'Unknown geometry_id: {ident}')
-            block = next(space for space in self.data[2]['compartments'] if space['id'] == ident)
+            block = next(space for space in self.data[3]['compartments'] if space['id'] == ident)
             self._tanks[ident] = TankCalculator(mesh[ident + '_vertices'], mesh[ident + '_faces'],
                                                full_properties=block)
         return self._tanks[ident]
 
     def fill(self, ident, fraction):
         fraction = float(fraction)
-        if not self._fill_samples_loaded and 5 in self.data:
+        if not self._fill_samples_loaded and 6 in self.data:
             self._fill_samples_loaded = True
-            for row in read_json(self.data[5]['filling_file']):
+            for row in read_json(self.data[6]['filling_file']):
                 self._fills[(row['geometry_id'], round(row['requested_fill_fraction'], 12))] = {
                     k: v for k, v in row.items() if k != 'geometry_id'}
         key = (ident, round(fraction, 12))
@@ -142,14 +150,27 @@ def selected_stages(config):
         selected.add(number)
     for task in config['tasks']:
         include(TASKS[task])
-    if selected.intersection(range(6, 12)) and not config.get('loading'):
+    if selected.intersection(range(7, 13)) and not config.get('loading'):
         raise ValueError('The selected tasks require user-supplied loading.cases')
-    if 9 in selected and not config.get('criteria'):
+    if 10 in selected and not config.get('criteria'):
         raise ValueError('criteria task requires criteria settings')
-    if 11 in selected and not config.get('hold_loads', {}).get('envelopes'):
+    if 12 in selected and not config.get('hold_loads', {}).get('envelopes'):
         raise ValueError('hold_loads task requires hold_loads.envelopes')
-    # The report summarizes the stages explicitly selected for the run, including drawings.
-    return sorted(selected, key=lambda number: (number == 12, number))
+    if 15 in selected:
+        assessment = config.get('design_assessment')
+        if not isinstance(assessment, dict) or any(
+                not isinstance(assessment.get(key), dict) for key in ('eedi', 'cost')):
+            raise ValueError('第 15 步需要 design_assessment.eedi 和 design_assessment.cost 设置。')
+    if 14 in selected:
+        performance = config.get('powering')
+        if not isinstance(performance, dict) or any(not performance.get(key) for key in POWERING_CASE_KEYS):
+            raise ValueError('机桨与续航任务需要指定压载、满载出港和到港工况。')
+        available = {case['case_id'] for case in config['loading']['cases']}
+        missing = [performance[key] for key in POWERING_CASE_KEYS if performance[key] not in available]
+        if missing:
+            raise ValueError('机桨与续航任务缺少装载工况：'+', '.join(dict.fromkeys(missing)))
+    # Run the combined report after the selected calculations and drawings.
+    return sorted(selected)
 
 
 def run_case(path, force=False, tasks=None, loading_cases=None):
@@ -169,8 +190,49 @@ def run_case(path, force=False, tasks=None, loading_cases=None):
             invalid = ', '.join(unknown) or '空'
             raise ValueError(f'工况编号无效（{invalid}）。可选编号为 {", ".join(available)}')
         loading['cases'] = [available[ident] for ident in requested]
+        partial_tasks = [task for task in config['tasks'] if task not in POWERING_TASKS]
+        if tasks is None and partial_tasks and len(partial_tasks) < len(config['tasks']):
+            performance = config.get('powering', {})
+            if all(performance.get(key) for key in POWERING_CASE_KEYS) and any(
+                    performance[key] not in requested for key in POWERING_CASE_KEYS):
+                config['tasks'] = partial_tasks
+                print('本次复算指定装载工况。机桨与续航及其后续任务需要三种指定工况。', flush=True)
     selected = selected_stages(config)
     ctx = Context(config, config_path)
+    return run_stages(ctx, selected, config, config_path, force)
+
+
+def run_stages(ctx, selected, config, config_path, force):
+    ctx.result_root.mkdir(parents=True, exist_ok=True)
+    record = ctx.result_root / 'run.json'
+    # 旧交付包独立保存，失败或局部运行不再暴露为本次交付。
+    pack = ctx.result_root/'交付成果'
+    if pack.is_dir():
+        previous = ctx.cache_root/'previous_delivery'
+        previous.mkdir(parents=True, exist_ok=True)
+        for item in pack.iterdir():
+            if item.is_file() and item.suffix in ('.pdf','.dwg','.dxf') and item.name[:2].isdigit():
+                item.replace(previous/item.name)
+    save_json(record, dict(status='running', stages=[]))
+    try:
+        return compute_stages(ctx, selected, config, config_path, force)
+    except Exception as error:
+        # 将旧汇总和未完成阶段的结果移出本轮目录，保留已成功阶段供排查。
+        history = ctx.cache_root/'failed_runs'/str(time.time_ns())
+        history.mkdir(parents=True)
+        for n in range(1,17):
+            folder = ctx.result_root/STAGE_DIRS[n]
+            if folder.is_dir() and n not in ctx.data:
+                folder.rename(history/folder.name)
+        combined = ctx.result_root/'report_01_06.html'
+        if combined.exists():
+            combined.rename(history/combined.name)
+        save_json(record, dict(status='failed', stages=ctx.run_records, error=str(error),
+                               failed_stage=selected[len(ctx.run_records)] if len(ctx.run_records)<len(selected) else None))
+        raise
+
+
+def compute_stages(ctx, selected, config, config_path, force):
     signatures = {}
     common = fingerprint({str(p.relative_to(SOURCE)): digest(p)
                           for p in sorted((SOURCE / 'fsgy_surf').rglob('*.py'))})
@@ -182,17 +244,21 @@ def run_case(path, force=False, tasks=None, loading_cases=None):
                               code={str(p.relative_to(SOURCE)): digest(p) for p in files},
                               config={k: config.get(k) for k in CONFIG_KEYS[number]},
                               dependencies={str(n): signatures[n] for n in DEPENDENCIES[number]})
-        if number == 2:
+        if number == 3:
+            # 仅在采用的尺度或实际分舱变化时重新建模。
+            signature_data['dependencies'] = {'1': signatures[1]}
             signature_data['config']['design'] = {
                 key: config['design'].get(key) for key in ('method', 'target_dimensions')}
-        elif number in (4, 13):
+        elif number in (5, 13):
             signature_data['config']['lightweight'] = lightweight_value(config)
-        elif number == 6:
+        elif number == 7:
             signature_data['config']['design'] = config['design'].get('target_parameters')
+        elif number == 10:
+            signature_data['config']['arrangement'] = config.get('drawings', {}).get('arrangement')
         if number == 1:
             signature_data['drawings'] = {role: digest(filename) for role, filename
                                          in config['mother_ship']['drawings'].items()}
-        if number == 12:
+        if number == 16:
             signature_data['dependencies'] = dict(signatures)
         signature = fingerprint(signature_data)
         manifest_path = ctx.cache(number) / 'stage.json'
@@ -215,11 +281,13 @@ def run_case(path, force=False, tasks=None, loading_cases=None):
                                          artifacts={str(p): digest(p) for p in produced}))
         signatures[number] = signature
         ctx.data[number] = payload
+        if number == 2:
+            module.apply_design(config, payload)
         ctx.run_records.append(dict(stage=number, reused=reusable,
                                     elapsed_seconds=round(time.perf_counter() - started, 3)))
-    save_json(ctx.result_root / 'run.json', dict(name=config.get('name', config_path.parent.name),
+    save_json(ctx.result_root / 'run.json', dict(status='success', name=config.get('name', config_path.parent.name),
               config_file=str(config_path), stages=ctx.run_records,
-              loading_cases=[case['case_id'] for case in ctx.data.get(6, {}).get('cases', [])],
+              loading_cases=[case['case_id'] for case in ctx.data.get(7, {}).get('cases', [])],
               outputs={str(n): data for n, data in ctx.data.items() if n != 1}))
     print(f'Results: {ctx.result_root}', flush=True)
     return ctx

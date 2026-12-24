@@ -1,5 +1,5 @@
 """13: Dispatch four drawing substeps and assemble their shared output index."""
-import html
+from report_layout import document
 from importlib import import_module
 from pathlib import Path
 import numpy as np
@@ -7,7 +7,7 @@ from drawing_common import SCOPE, grid_values, slicing_axes
 from template_common import load_template
 from fsgy_surf.io.files import save_json, write_csv
 from fsgy_surf.config.design import principal_summary
-from fsgy_surf.reporting.html import table
+from fsgy_surf.reporting.html import table, deadweight_balance_note
 
 DRAWINGS = [('lines_plan', '型线图'), ('typical_section', '典型横剖面图'),
             ('general_arrangement', '总布置图'), ('capacity_plan', '舱容图')]
@@ -52,7 +52,7 @@ def run(ctx):
         raise ValueError('drawings.types must select lines_plan, typical_section, general_arrangement or capacity_plan')
     selected = [(i, name, title) for i, (name, title) in enumerate(DRAWINGS, 1) if name in types]
     template = load_template(settings.get('template', 'mother_35000'))
-    geometry, mesh = ctx.data[2], ctx.geometry()
+    geometry, mesh = ctx.data[3], ctx.geometry()
     dimensions = geometry['dimensions']
     vertices, faces = mesh['outer_vertices'], mesh['hydro_faces']
     xmin, xmax = vertices[:, 0].min(), vertices[:, 0].max()
@@ -77,8 +77,7 @@ def run(ctx):
                          if template and 'plan_z_m' not in settings else plan_z)
 
     out, name = ctx.output(13), ctx.config.get('name', ctx.case_dir.name)
-    point = ctx.data[4]['scantling_point'] if 4 in ctx.data else None
-    ctx.principal_particulars = principal_summary(ctx, point)
+    ctx.principal_particulars = ctx.data[5]['principal_particulars'] if 5 in ctx.data else principal_summary(ctx)
     particulars_file = out/'principal_particulars.json'
     particulars_csv = out/'principal_particulars.csv'
     save_json(particulars_file, ctx.principal_particulars)
@@ -114,9 +113,9 @@ def run(ctx):
         section_x_m=section_x, plan_z_m=plan_z, general_arrangement_plan_z_m=arrangement_z,
         files=files, index_file=str(index_file),
         artifact_files=artifact_files, **details)
-    cards = ''.join(f'<section><h2>{item["title"]}</h2><p><a href="{Path(item["dxf"]).name}">下载 DXF</a> · '
+    cards = ''.join(f'<section><h3>{item["title"]}</h3><p><a href="{Path(item["dxf"]).name}">下载 DXF</a> · '
                     f'<a href="{Path(item["svg"]).name}">打开 SVG</a></p>'
-                    f'<img src="{Path(item["svg"]).name}" alt="{item["title"]}"></section>' for item in files)
+                    f'<img loading="lazy" class="drawing" src="{Path(item["svg"]).name}" alt="{item["title"]}"></section>' for item in files)
     links = [('drawings.json', '图纸参数'), ('principal_particulars.csv', '主参数核对CSV')]
     if details['offsets_file']:
         links.append(('offsets.csv', '型值表CSV'))
@@ -124,23 +123,21 @@ def run(ctx):
         links.extend([('stations.csv', '站位表'), ('section_points.csv', '目标横剖型值')])
     if details['capacity_plan_file']:
         links.append(('capacity_plan.csv', '舱容数据CSV'))
-    data_links = ' · '.join(f'<a href="{filename}">{label}</a>' for filename, label in links)
+    if details.get('arrangement_file'):
+        links.extend([('arrangement.json', '总布置数据'), ('crane_coverage.csv', '吊机覆盖核对')])
     comparison = table([dict(参数=r['label'], 单位=r['unit'], 设计输入=r['input_value'],
                              复算或采用值=r['calculated_value'], 差值=r['difference'])
                         for r in ctx.principal_particulars['rows']])
-    page = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>设计图纸</title>' \
-           '<style>body{max-width:1500px;margin:32px auto;padding:0 24px;font-family:system-ui;color:#233b49}' \
-           'section{margin:32px 0;border-top:1px solid #ccc}img{width:100%}a{color:#147e9b}' \
-           'table{border-collapse:collapse;width:100%}th,td{padding:6px 10px;border-bottom:1px solid #ccc;text-align:right}' \
-           'th:first-child,td:first-child{text-align:left}</style>' \
-           f'<h1>{html.escape(name)} · 设计图纸</h1><p>DXF R2010，主图1:1，局部比例见图，单位mm；' \
-           '母型版式标注单位mm，简化版式标注单位m；舱容图标注单位mm，舱容表采用m³和m。</p>' \
-           f'<p>{SCOPE} 母型模板中的纵骨、开孔、梁拱及围板为参考图示，不计入计算模型。</p>' \
-           '<p>图纸采用CAD深色背景配色。中文显示为轮廓，原文保留在关闭的TEXT_EDITABLE图层。</p>' \
-           '<p>在CAD中打开DXF，使用“另存为”保存为DWG。</p>' \
-           f'<p>{data_links}</p>' \
-           '<h2>设计输入与复算</h2><p>性能参数按结构吃水Ts核对；输入值不覆盖网格静水力。LW0为指定或装载配置中的采用值。</p>' \
-           + comparison + cards + '</html>'
+    scope = ('船体和舱室来自计算模型。甲板室底图沿用母型，舱口、吊机定位和机舱设备预留按本船方案绘制。'
+             if details.get('arrangement_file') else SCOPE)
+    body = ('<h3>图纸说明</h3><p>DXF R2010，主图比例 1∶1，局部比例见图。母型版式标注单位为 mm，简化版式为 m。'
+            '舱容图标注单位为 mm，舱容表采用 m³ 和 m。</p>'
+            f'<p>{scope} 母型模板中的纵骨、开孔、梁拱及围板为参考图示，不计入计算模型。</p>'
+            '<p>图纸采用 CAD 深色背景配色。中文显示为轮廓，原文保留在关闭的 TEXT_EDITABLE 图层。'
+            '在 CAD 中打开 DXF 后可另存为 DWG。</p>'
+            '<h3>设计输入与复算</h3><p>性能参数按结构吃水核对，空船重量取本次采用值。</p>'
+            + deadweight_balance_note(ctx.principal_particulars) + comparison + cards)
+    page = document(name, '设计图纸', {13: body}, geometry['dimensions'], links)
     index_file.write_text(page, encoding='utf-8')
     save_json(metadata_file, result)
     print(f'Design drawings: {index_file}', flush=True)

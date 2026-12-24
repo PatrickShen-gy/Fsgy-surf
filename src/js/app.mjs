@@ -3,9 +3,9 @@ import {
 } from "./case-model.mjs";
 
 const panels = [
-  { id: "design", title: "主尺度与参数", groups: ["dimensions", "parameters"] },
+  { id: "design", title: "主尺度与参数", groups: ["sizing", "parameters", "dimensions"] },
   { id: "source", title: "算例与母型", groups: ["identity", "mother", "loading"] },
-  { id: "tasks", title: "计算与图纸", groups: ["tasks", "drawings"] },
+  { id: "tasks", title: "计算与图纸", groups: ["tasks", "powering", "design_assessment", "drawings"] },
   { id: "advanced", title: "高级设置", description: "按需覆盖模型和计算默认值。", groups: ["motherDimensions", "environment", "mesh", "hydro", "compartments", "stability"] },
 ];
 
@@ -81,8 +81,54 @@ function addOptions(select, options) {
   }
 }
 
+const theme = $("theme");
+const themeKey = "fsgy_surf_report_theme";
+try { theme.value = localStorage.getItem(themeKey) || "auto"; } catch {}
+document.documentElement.dataset.theme = theme.value;
+theme.addEventListener("change", () => {
+  document.documentElement.dataset.theme = theme.value;
+  try { localStorage.setItem(themeKey, theme.value); } catch {}
+});
+
+const search = $("field-search");
+const searchItems = new Map();
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  }
+});
+function goToField() {
+  const query = search.value.trim().toLowerCase();
+  if (!query) return;
+  const found = [...searchItems].find(([text, path]) =>
+    text.toLowerCase().includes(query) || path.toLowerCase().includes(query));
+  if (!found) return;
+  search.value = "";
+  const field = fields.get(found[1]);
+  focusField(field);
+  field.control.scrollIntoView({ block: "center" });
+}
+search.addEventListener("input", () => {
+  if (searchItems.has(search.value)) goToField();
+});
+search.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") goToField();
+});
+
 function activatePanel(id) {
   activePanel = id;
+  const links = $("group-nav");
+  links.replaceChildren(element("p", "nav-heading", "本页内容"));
+  for (const group of $(`panel-${id}`).querySelectorAll(".field-group")) {
+    const link = element("a", "group-link", group.firstElementChild.textContent);
+    link.href = "#" + group.id;
+    link.addEventListener("click", () => {
+      if (group.tagName === "DETAILS") group.open = true;
+    });
+    links.append(link);
+  }
   for (const { id: panelId } of panels) {
     $(`panel-${panelId}`).hidden = panelId !== id;
     $(`nav-${panelId}`).setAttribute("aria-current", String(panelId === id));
@@ -323,6 +369,7 @@ function renderGroup(group, panelId) {
   const collapsible = panelId === "advanced" || group.id === "drawings";
   const wrapper = element(collapsible ? "details" : "section", "field-group");
   wrapper.dataset.group = group.id;
+  wrapper.id = "group-" + group.id;
   wrapper.append(element(collapsible ? "summary" : "h3", "", group.title));
   if (group.description) wrapper.append(element("p", "group-description", group.description));
   const grid = element("div", "field-grid");
@@ -343,7 +390,10 @@ function renderForm() {
     button.type = "button";
     button.id = `nav-${panel.id}`;
     button.setAttribute("aria-controls", `panel-${panel.id}`);
-    button.addEventListener("click", () => activatePanel(panel.id));
+    button.addEventListener("click", () => {
+      activatePanel(panel.id);
+      if (editor.getBoundingClientRect().top < 64) window.scrollTo(0, 0);
+    });
     sectionNav.append(button);
     const content = element("section");
     content.id = `panel-${panel.id}`;
@@ -356,6 +406,16 @@ function renderForm() {
       if (groups.has(id)) content.append(renderGroup(groups.get(id), panel.id));
     }
     editor.append(content);
+  }
+  searchItems.clear();
+  $("field-list").replaceChildren();
+  for (const group of groups.values()) {
+    for (const field of group.fields) {
+      if (!fields.has(field.path)) continue;
+      const text = group.title + " · " + field.label;
+      searchItems.set(text, field.path);
+      $("field-list").append(new Option(text, text));
+    }
   }
   sectionNav.hidden = false;
   activatePanel(activePanel);
