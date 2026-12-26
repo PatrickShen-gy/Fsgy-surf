@@ -31,7 +31,7 @@ CONFIG_KEYS = {
     12: ['hold_loads'], 
     13: ['name', 'drawings', 'design', 'environment'],
     14: ['name', 'powering'],
-    15: ['name', 'design_assessment'], 16: ['name', 'tasks'],
+    15: ['name', 'design_assessment'], 16: ['name', 'tasks', 'operations'],
 }
 # Some stages use a numerical class from another stage without needing its output table.
 # Track those code dependencies separately from the calculation/data dependencies.
@@ -176,7 +176,7 @@ def selected_stages(config):
     return sorted(selected)
 
 
-def run_case(path, force=False, tasks=None, loading_cases=None):
+def run_case(path, force=False, tasks=None, loading_cases=None, optimize_operations=False):
     config, config_path = load_case(path)
     if tasks is not None:
         if not tasks or any(task not in TASKS for task in tasks):
@@ -201,8 +201,20 @@ def run_case(path, force=False, tasks=None, loading_cases=None):
                 config['tasks'] = partial_tasks
                 print('本次复算指定装载工况。机桨与续航及其后续任务需要三种指定工况。', flush=True)
     selected = selected_stages(config)
+    enabled = optimize_operations or (tasks is None and loading_cases is None
+                                      and config.get('operations', {}).get('enabled', False))
+    if enabled and (loading_cases is not None or not set(range(1,17)).issubset(selected)):
+        raise ValueError('自动配载需要完整任务与全部装载工况')
+    if enabled:
+        config.setdefault('operations', {})['enabled'] = True
+    else:
+        config.pop('operations', None)
     ctx = Context(config, config_path)
-    return run_stages(ctx, selected, config, config_path, force)
+    run_stages(ctx, selected, config, config_path, force)
+    if enabled:
+        from fsgy_surf.workflow.operations import run_operations
+        run_operations(ctx)
+    return ctx
 
 
 def run_stages(ctx, selected, config, config_path, force):

@@ -24,6 +24,7 @@ def main():
                                  help='列出所选算例的装载工况')
     loading_options.add_argument('--loading-cases', nargs='+', metavar='工况编号',
                                  help='只计算指定的装载工况，默认计算全部')
+    parser.add_argument('--optimize-operations', action='store_true', help='完整计算后自动配载并比较营运航速')
     args = parser.parse_args()
     cases = {path.parent.name: path for path in sorted((PROJECT / 'cases').glob('*/case.json'))}
     if args.list_cases:
@@ -48,13 +49,16 @@ def main():
                 for case in loading['cases']:
                     print(f"{case['case_id']}\t{case.get('description', '')}")
             return
-        context = run_case(case_path, force=args.force, tasks=args.tasks, loading_cases=args.loading_cases)
+        context = run_case(case_path, force=args.force, tasks=args.tasks, loading_cases=args.loading_cases,
+                           optimize_operations=args.optimize_operations)
         if all(number in context.data for number in range(1, 7)):
             report = generate_report(context.config_path)
             print(f'01-06 report: {report}', flush=True)
         if not args.no_export and len(context.data)==16 and (context.result_root/'16_综合报告'/'technical_specification.html').exists():
             from publication import export
             export(context.result_root)
+            if context.config.get('operations', {}).get('enabled'):
+                export(context.result_root/'17_营运优化'/'trial'/'results')
     except (ValueError, KeyError, FileNotFoundError, RuntimeError) as error:
         parser.exit(1, f'Calculation failed: {error}\n')
 

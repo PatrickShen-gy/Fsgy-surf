@@ -5,7 +5,7 @@ import {
 const panels = [
   { id: "design", title: "主尺度与参数", groups: ["sizing", "dimensions", "search", "ranges", "parameters", "reference"] },
   { id: "source", title: "算例与母型", groups: ["identity", "mother", "loading"] },
-  { id: "tasks", title: "计算与图纸", groups: ["tasks", "powering", "design_assessment", "drawings"] },
+  { id: "tasks", title: "计算与图纸", groups: ["tasks", "powering", "operations", "design_assessment", "drawings"] },
   { id: "advanced", title: "高级设置", description: "按需覆盖模型和计算默认值。", groups: ["motherDimensions", "environment", "mesh", "hydro", "compartments", "stability"] },
 ];
 

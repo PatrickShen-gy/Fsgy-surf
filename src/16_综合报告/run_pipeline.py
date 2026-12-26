@@ -13,6 +13,8 @@ from course_review import course_review
 def run(ctx):
     out = ctx.output(16)
     sections, inventory, actions = {}, [], []
+    if ctx.config.get('operations', {}).get('enabled'):
+        actions.append(('../17_营运优化/index.html', '自动配载与营运优化'))
     freeboard = {}
     name = ctx.config.get('name', ctx.case_dir.name)
     dimensions = ctx.data.get(3, ctx.data.get(1, {})).get('dimensions', {})

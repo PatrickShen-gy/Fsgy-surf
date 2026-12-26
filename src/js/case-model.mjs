@@ -131,6 +131,20 @@ export const FIELD_GROUPS = [
     fields: [{ path: "powering", label: "阻力、主机、螺旋桨及续航设置", type: "json", shape: "object" }],
   },
   {
+    id: "operations", title: "自动配载与营运优化",
+    description: "选齐全部计算任务后启用。保留原配载，另行复算候选方案。航期按海上时间计算。",
+    fields: [
+      { path: "operations.enabled", label: "启用整船调载与航速比较", type: "checkbox", defaultValue: false },
+      { path: "operations.adjust_ballast", label: "允许左右对称调整部分装载的压载舱", type: "checkbox", defaultValue: true },
+      positiveNumber("operations.transfer_t", "每舱最大移货量", "t", {defaultValue: 150}),
+      positiveNumber("operations.max_days", "最长海上航期", "d", {defaultValue: 50}),
+      positiveNumber("operations.min_margin_mm", "最小端部余量（选填）", "mm", {exclusiveMin: false}),
+      positiveNumber("operations.min_gm_m", "最低修正 GM（选填）", "m"),
+      positiveNumber("operations.max_sf_t", "剪力绝对值上限（选填）", "t"),
+      positiveNumber("operations.max_bm_tm", "弯矩绝对值上限（选填）", "t·m"),
+    ],
+  },
+  {
     id: "design_assessment", title: "EEDI 与建造成本",
     fields: [{ path: "design_assessment", label: "EEDI 参考状态、燃料及建造预算", hint: "EEDI 仅用于计算和比较，不参与设计校核、方案筛选或寻优排序。", type: "json", shape: "object" }],
   },
@@ -523,6 +537,9 @@ export function validateCase(config) {
 
   const tasks = config.tasks ?? defaultTasks;
   if (Array.isArray(tasks)) {
+    if (config.operations?.enabled && ["bonjean","criteria","longitudinal","hold_loads","drawings","design_assessment","report"].some(k => !tasks.includes(k))) {
+      add("operations.enabled", "自动配载需要完整的整船计算、图纸和报告任务。");
+    }
     if (tasks.some((task) => loadingTasks.has(task)) && !config.loading) {
       add("loading", "所选任务需要装载工况。");
     }

@@ -271,6 +271,8 @@ class Run:
             files.insert(1, (Path('results', STAGE_DIRS[16], 'report.html'), '综合计算报告'))
             files.extend([
                 (Path('results', STAGE_DIRS[16], 'technical_specification.html'), '技术规格书'),
+                (Path('results', '17_营运优化', 'index.html'), '自动配载与营运优化'),
+                (Path('results', '17_营运优化', 'operations.json'), '营运比较数据'),
                 (BASIC_REPORT, '01–06 计算报告'),
                 (Path('results', STAGE_DIRS[3], 'section_area_curve.csv'), '横剖面面积曲线'),
                 (Path('results', STAGE_DIRS[3], 'mesh_convergence.csv'), '网格收敛分析'),
