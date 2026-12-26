@@ -89,9 +89,9 @@ def draw_general_arrangement(sheet_class,slice_class,ctx,template,tank_z,arrange
                 sheet.text(block['id'],(mid,deck_at[1]-beam/2-3.3*h),h*.82,centered=True,layer='CARGO')
     model_cut(sheet,slice_class,ctx,2,tank_z,tank_at,h)
     sheet.text('侧视及中纵剖面',(left,profile[1]+53*scale),h*1.1)
-    summer = ctx.principal_particulars.get('deadweight_balance', {}).get('draft_m')
+    summer = ctx.principal_particulars.get('deadweight_balance', {}).get('summer_draft_m')
     if summer is not None:
-        sheet.text(f"设计吃水 {dims['design_draft_m']:.3f} m    拟定夏季吃水 {summer:.3f} m    结构吃水 {dims['scantling_draft_m']:.3f} m",
+        sheet.text(f"设计吃水 {dims['design_draft_m']:.2f} m    拟定夏季吃水 {summer:.2f} m    结构吃水 {dims['scantling_draft_m']:.2f} m",
                    (left+32*scale,profile[1]+53*scale),h)
     sheet.text('居住甲板及机舱平台参考布置', (left,accommodation[1]+1.5*scale),h*1.1)
     sheet.text('上甲板布置',(left,deck_at[1]+beam/2+3*scale),h*1.1)

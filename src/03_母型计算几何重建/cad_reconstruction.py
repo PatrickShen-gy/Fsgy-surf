@@ -9,11 +9,11 @@ from shapely.geometry.polygon import orient
 from shapely import constrained_delaunay_triangles
 import mesh_utils as mu
 from bulbous_bow import fit_from_guides
-from fair_hull import BOW_WATERLINES, bow_guides, bow_rows, fair_rings, forepeak_mesh, loft_to_stem
-from hull_surface import BowPatch, SectionPatch
+from fair_hull import BOW_WATERLINES, bow_guides, bow_rows, fair_rings, forepeak_mesh, loft_to_stem, refine_transom
+from hull_surface import BowPatch, SectionPatch, adaptive_rows
 from upperworks import raised_parts
 from subdivision import add_tanks, TANK_COLORS
-from fsgy_surf.config.design import longitudinal_scales, longitudinal_x, resolve_dimensions
+from fsgy_surf.config.design import longitudinal_scales, longitudinal_x, resolve_dimensions, shape_source
 from fsgy_surf.io.files import save_json, write_csv
 HERE = Path(__file__).resolve().parent
 
@@ -631,6 +631,7 @@ def html_mesh(part, smooth=True):
     enc = lambda a, t: base64.b64encode(np.asarray(a, dtype=t).tobytes()).decode('ascii')
     return dict(id=part['id'], name=part.get('name', part['id']), category=part.get('category', 'shell'), color=part['color'],
                 thickness_mm=part.get('thickness_m', 0)*1000,
+                **({'angles': enc(part['angles'], '<f4')} if 'angles' in part else {}),
                 positions=enc(vout, '<f4'), normals=enc(nout, '<f4'), faces=enc(fout, '<u4'),
                 triangles=len(f), bounds=[v.min(axis=0).tolist(), v.max(axis=0).tolist()])
 
@@ -677,15 +678,17 @@ def spatial_blocks(components, mesh_file, purposes=None, net_ratios=None):
     return rows
 
 
-def prepare_hull(ctx, target):
+def prepare_hull(ctx, target, inputs=None):
     """只重建一次母型网格，供各主尺度方案共用。"""
     from read_dxf import load_drawings
     from types import SimpleNamespace
     data = ctx.data[1]
     source = data['dimensions']
     settings = ctx.config['mesh']
-    inputs = load_drawings(data)
-    use_surface = settings['loft_method'] == 'surface'
+    if inputs is None:
+        inputs = load_drawings(data)
+    source = shape_source(source, settings)
+    use_surface = settings['loft_method'] in ('surface', 'adaptive')
     fair = settings['loft_method'] != 'linear'
     tolerance = settings['chord_tolerance_mm']/1000 if fair else None
     sections, evidence, _ = reconstruct_sections(inputs, settings['samples'], align_features=fair)
@@ -706,9 +709,14 @@ def prepare_hull(ctx, target):
             if use_surface:
                 body = SectionPatch(surface_sections(evidence[:join+1]))
                 fore = BowPatch(body, *guides[:2])
-                v = np.linspace(0., 1., settings['samples'])
-                rings = body.mesh_rows(v, settings['subdivisions'], tolerance)
-                bow = fore.mesh_rows(v, settings['subdivisions'])
+                if settings['loft_method'] == 'adaptive':
+                    waterline = target['design_draft_m']*source['depth_m']/target['depth_m']
+                    rings, bow = adaptive_rows(body, fore, settings['samples'], settings['subdivisions'],
+                                               tolerance, waterline if settings.get('local_refine') else None)
+                else:
+                    v = np.linspace(0., 1., settings['samples'])
+                    rings = body.mesh_rows(v, settings['subdivisions'], tolerance)
+                    bow = fore.mesh_rows(v, settings['subdivisions'])
                 surface = dict(schema_version='1.0', coordinates='AP=0; X forward; Y port; Z above baseline; m',
                                interpolation='pchip', symmetry='mirror_y', source_dimensions=source,
                                target_dimensions=target, body_sections=body.sections, bow=fore.as_dict())
@@ -718,6 +726,8 @@ def prepare_hull(ctx, target):
             if settings['bulbous_bow']:
                 bulb = fit_from_guides(guides, source)
             outer, hydro_faces, plate_faces = loft_to_stem(rings, bow)
+            if settings['loft_method'] == 'adaptive':
+                outer, hydro_faces, plate_faces = refine_transom(outer, hydro_faces, plate_faces, rings[0])
     if use_surface and surface is None:
         raise ValueError('分片曲面需要母型 DXF 艏部参考线，bow_closure 取 nominal，且最前货舱的艏端位于接合站以艉。')
     if settings['bulbous_bow'] and bulb is None:
@@ -726,7 +736,8 @@ def prepare_hull(ctx, target):
         outer, hydro_faces, plate_faces, rings, _ = make_hull(
             sections, settings['subdivisions'], source, settings['bow_closure'], tolerance)
     deck_edge = np.asarray([ring[(len(ring)-1)//2] for ring in rings+bow])
-    return SimpleNamespace(inputs=inputs, source=source, sections=sections, surface=surface,
+    targets = (settings.get('target_cb'), settings['target_lcb_m']) if 'target_lcb_m' in settings else None
+    return SimpleNamespace(inputs=inputs, source=source, sections=sections, surface=surface, targets=targets, target_cp=settings.get('target_cp'),
                            outer=outer, hydro_faces=hydro_faces, plate_faces=plate_faces,
                            deck_edge=deck_edge, rings=rings, bulb=bulb, bow=bow)
 
@@ -737,6 +748,9 @@ def map_hull(base, target):
     yz_scale = np.array([target['beam_m']/source['beam_m'], target['depth_m']/source['depth_m']])
     core_count = 0
     mother_outer, mother_deck_edge = outer, deck_edge
+    if base.targets:
+        from mesh_study import fit_sections
+        fit_sections(base, target, yz_scale)
     outer = np.column_stack((longitudinal_x(outer[:, 0], source, target), outer[:, 1:] * yz_scale))
     deck_edge = np.column_stack((longitudinal_x(deck_edge[:, 0], source, target), deck_edge[:, 1:] * yz_scale))
     if bulb is not None:
@@ -758,6 +772,19 @@ def compartment_layout(inputs, source, target, rings, overrides):
     for key in ('side_tank_m', 'inner_half_breadth_m', 'upper_half_breadth_m'):
         layout[key] *= scale[1]
     layout.update(scale_y=float(scale[1]), scale_z=float(scale[2]), depth_m=target['depth_m'])
+    # 理论站从 AP 至 FP 等分为 20 段，板中心定位后再扣半板厚。
+    stations = overrides.get('bulkhead_stations')
+    if stations is not None:
+        if 'spans' in overrides or len(stations) != len(spans)+1 or not all(
+                0 <= a < b <= 20 for a,b in zip(stations,stations[1:])):
+            raise ValueError('横舱壁须按艉到艏给出七个递增站号（0～20），与 spans 二选一')
+        pitch = target['lbp_m']/20
+        bounds = [round(st*pitch, 8) for st in stations]
+        if bounds[0] <= rings[0][0,0] or bounds[-1] >= rings[-1][0,0]:
+            raise ValueError('横舱壁超出主体剖面范围')
+        layout['bulkhead_stations'] = stations
+        for span, x0, x1 in zip(spans, bounds, bounds[1:]):
+            span.update(start_m=x0, end_m=x1)
     if 'spans' in overrides:
         spans = [dict(span) for span in overrides['spans']]
         if len(spans) != 6 or [s['id'] for s in spans] != ['ENGINE_ROOM', 'HOLD_5', 'HOLD_4', 'HOLD_3', 'HOLD_2', 'HOLD_1']:
@@ -791,18 +818,34 @@ def run(ctx):
                                                              rtol=1e-6):
         raise ValueError('Independent loa_m requires mesh.bow_closure = nominal for the complete hull')
     base = prepare_hull(ctx, target)
+    source = base.source
     inputs, sections, bow = base.inputs, base.sections, base.bow
     surface, bulb = base.surface, base.bulb
     fair = settings['loft_method'] != 'linear'
     overrides = ctx.config.get('compartments', {})
     hydro_faces, plate_faces = base.hydro_faces, base.plate_faces
-    upperworks = raised_parts(inputs, base.deck_edge, source, target)
     outer, deck_edge, rings, core_count = map_hull(base, target)
+    upperworks = raised_parts(inputs, base.deck_edge, source, target)
     join_station = base.rings[-1][0, 0]
     source_stations = longitudinal_x([ring[0, 0] for ring in sections], source, target)
-    mu.validate(outer, hydro_faces)
+    from mesh_study import quality, reference_point, convergence
+    topology = mu.validate(outer, hydro_faces)
+    metrics, angles = quality(outer, plate_faces)
+    metrics.update(body_rows=len(rings), bow_rows=len(bow), half_samples=(len(rings[0])+1)//2)
+    point = reference_point(base, outer, target, ctx.config['environment'])
+    study = dict(topology=topology, quality=metrics, hydro=point, shape=source.get('shape', {}))
+    if base.targets:
+        study.update(target_cb=base.targets[0], target_cp=base.target_cp, target_lcb_m=base.targets[1])
+    from mesh_study import section_curve
+    study['sac'] = section_curve(outer, hydro_faces, target, point, ctx.output(3))
+    if settings.get('convergence'):
+        study['levels'] = convergence(ctx, target, base, point, prepare_hull, map_hull)
+    else:
+        (ctx.output(3)/'mesh_convergence.csv').unlink(missing_ok=True)
     mu.THICKNESS = settings['shell_thickness_mm']/1000
-    inner, solid_v, solid_f, _ = mu.offset_shell(outer, plate_faces)
+    inner, solid_v, solid_f, shell_check = mu.offset_shell(outer, plate_faces)
+    study['shell'] = shell_check
+    save_json(ctx.output(3)/'mesh_quality.json', study)
     spans, layout = compartment_layout(inputs, source, target, rings, overrides)
     components, layout, partitions = make_compartments(inputs, rings,
         settings['bulkhead_thickness_mm']/1000, settings['partition_thickness_mm']/1000,
@@ -843,6 +886,12 @@ def run(ctx):
         key: value for part in components for key, value in
         [(part['id']+'_vertices', part['vertices']), (part['id']+'_faces', part['faces'])]})
     out = ctx.output(3)
+    pitch = target['lbp_m']/20
+    write_csv(out/'theoretical_stations.csv', [dict(station=i, x_m=round(i*pitch,8)) for i in range(21)])
+    write_csv(out/'bulkhead_stations.csv', [
+        dict(bulkhead=i, station=round(x/pitch,8), x_m=x, nearest_station=round(x/pitch),
+             offset_m=round(x-round(x/pitch)*pitch,8) or 0.0)
+        for i,x in enumerate(layout['bulkhead_centers_x_m'],1)])
     if upperworks:
         upperworks_file = ctx.cache(3)/'upperworks.npz'
         np.savez_compressed(upperworks_file, **{
@@ -859,7 +908,7 @@ def run(ctx):
                                   join_station_m=float(join_station)))
     else:
         bulb_file.unlink(missing_ok=True)
-    hull = dict(id='HULL', name='Hull', category='shell', color='#588fa7', vertices=outer, faces=plate_faces)
+    hull = dict(id='HULL', name='Hull', category='shell', color='#588fa7', vertices=outer, faces=plate_faces, angles=angles)
     display_parts = [hull] + upperworks + components + plates
     write_scene_obj(out/'ship.obj', display_parts)
     write_html(out/'ship.html', display_parts, 'display', target)
@@ -888,13 +937,14 @@ def run(ctx):
     save_json(registry_file, dict(schema_version='1.0',
         coordinates='AP=0; X forward; Y port; Z above baseline; units m', blocks=spaces))
     write_csv(out/'spatial_blocks.csv', spaces)
-    result = dict(dimensions=target, mother_dimensions=source, scale_xyz=scale.tolist(),
+    result = dict(mesh_study=study, dimensions=target, mother_dimensions=data['dimensions'], scale_xyz=scale.tolist(),
         reconstruction=dict(loft_method=settings['loft_method'],
                             chord_tolerance_mm=settings['chord_tolerance_mm'] if fair else None,
                             bow_source='mother_dxf' if bow else settings['bow_closure'],
                             profile_guide_handle='3A9C8' if bow else None,
                             waterline_guide_handles=[handle for _, handle in BOW_WATERLINES] if bow else []),
-        longitudinal_mapping=dict(method='AP_FP_and_overhangs',
+        longitudinal_mapping=dict(method='section_shift' if 'shape' in source else 'AP_FP_and_overhangs',
+                                  shape=source.get('shape', {}),
                                   between_perpendiculars_scale=length_scale, overhang_scale=overhang_scale),
         mesh_loa_m=float(np.ptp(outer[:, 0])),
         mesh_file=str(mesh_file), compartments_file=str(compartment_file),

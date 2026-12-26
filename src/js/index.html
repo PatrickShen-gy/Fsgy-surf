@@ -59,14 +59,17 @@
         <h2 id="run-title" tabindex="-1">运行计算</h2>
         <dl class="summary">
           <div><dt>当前算例</dt><dd id="summary-name">—</dd></div>
+          <div><dt>定尺度</dt><dd id="summary-mode">—</dd></div>
           <div><dt>已选任务</dt><dd id="summary-tasks">—</dd></div>
         </dl>
         <button type="submit" form="case-form" id="run-button" class="button primary" disabled>开始计算</button>
+        <button type="submit" form="case-form" id="size-only" class="button secondary" disabled>仅计算主尺度</button>
         <div class="run-status" id="run-status" data-status="idle" role="status">
           <span id="status-text">尚未运行</span>
         </div>
         <p id="run-message" class="run-message" hidden></p>
         <button type="button" id="retry-status" class="button secondary" hidden>重新读取状态</button>
+        <section id="sizing-result" aria-live="polite" hidden></section>
         <details id="log-panel" class="log-panel" hidden>
           <summary>计算日志</summary>
           <pre id="run-log" tabindex="0"></pre>

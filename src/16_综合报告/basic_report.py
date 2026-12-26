@@ -9,12 +9,8 @@ from fsgy_surf import STAGE_DIRS
 from fsgy_surf.config.case import case_directory, resolve_case_path
 from fsgy_surf.io.files import read_json
 from fsgy_surf.reporting.html import chart, table, deadweight_balance_note
-from report_layout import DIMENSIONS, document, relative_url
+from report_layout import DIMENSIONS, PURPOSES, model_section, document, relative_url
 
-PURPOSES = {'cargo': '货舱', 'ballast_water': '压载水', 'fresh_water': '淡水',
-            'diesel_oil': '柴油', 'service_liquid': '杂用液体',
-            'fuel_oil': '燃油', 'lubricating_oil': '滑油', 'machinery': '机舱',
-            'void': '空舱', 'unassigned': '未指定用途'}
 HYDRO = [('DISP', '排水量', 't'), ('VOLM', '型排水体积', 'm³'),
          ('WLA', '水线面投影面积', 'm²'), ('WSA', '湿表面积', 'm²'),
          ('LCB', '纵向浮心 LCB', 'm'), ('VCB', '垂向浮心 VCB', 'm'),
@@ -52,8 +48,8 @@ def read_table(path):
 
 def select_panels(group, label, items, selected=0):
     options, panels = [], []
-    for i, (label, body) in enumerate(items):
-        options.append(f'<option value="{i}"{" selected" if i == selected else ""}>{escape(label)}</option>')
+    for i, (option, body) in enumerate(items):
+        options.append(f'<option value="{i}"{" selected" if i == selected else ""}>{escape(option)}</option>')
         panels.append(f'<div data-panel="{group}-{i}"{" hidden" if i != selected else ""}>{body}</div>')
     return (f'<label class="selector">{label} <select data-switch="{group}">'
             + ''.join(options) + '</select></label>' + ''.join(panels))
@@ -80,7 +76,7 @@ def generate_report(case_path, output=None):
     case_path = resolve_case_path(case_path)
     config = read_json(required(case_path))
     results = results_directory(case_path, config)
-    output = Path(output).resolve() if output is not None else results/'report_01_06.html'
+    output = Path(output).resolve() if output is not None else results/STAGE_DIRS[16]/'report_01_06.html'
     mother = read_json(required(results/STAGE_DIRS[1]/'mother_ship.json'))
     geometry = read_json(required(results/STAGE_DIRS[3]/'geometry.json'))
     hydro = read_json(required(results/STAGE_DIRS[5]/'hydrostatics.json'))
@@ -116,7 +112,7 @@ def generate_report(case_path, output=None):
     if geometry.get('bulbous_bow_file'):
         body += '<p>'+link(results/STAGE_DIRS[3]/'bulbous_bow.json', '球鼻艏系数、主尺度倍率与母型留点误差')+'</p>'
     viewer_url = relative_url(required(results/STAGE_DIRS[3]/'ship.html'), output.parent)
-    body += f'<iframe class="model" src="{viewer_url}" title="三维船体与空间分舱" loading="lazy"></iframe>'
+    body += model_section(viewer_url, geometry)
     space_rows = []
     for block in geometry['compartments']:
         center = block['center_m']

@@ -3,6 +3,7 @@
   "lightweight_components": [
     {
       "id": "LW_STERN",
+      "span_space": "AFT_PEAK",
       "category": "Lightweight",
       "mass_t": 264.94012,
       "LCG_m": 2.15183,
@@ -15,6 +16,7 @@
     },
     {
       "id": "LW_ER1",
+      "span_space": "ENGINE_ROOM",
       "category": "Lightweight",
       "mass_t": 546.62367,
       "LCG_m": 17.7898,
@@ -27,6 +29,7 @@
     },
     {
       "id": "LW_ER2",
+      "span_space": "ENGINE_ROOM",
       "category": "Lightweight",
       "mass_t": 393.96301,
       "LCG_m": 15.27107,
@@ -39,6 +42,7 @@
     },
     {
       "id": "LW_HOLD5",
+      "span_space": "HOLD_5",
       "category": "Lightweight",
       "mass_t": 871.64315,
       "LCG_m": 39.9626,
@@ -51,6 +55,7 @@
     },
     {
       "id": "LW_BHD2",
+      "bulkhead_index": 2,
       "category": "Lightweight",
       "mass_t": 197.96641,
       "LCG_m": 52.95293,
@@ -59,6 +64,7 @@
     },
     {
       "id": "LW_HOLD4",
+      "span_space": "HOLD_4",
       "category": "Lightweight",
       "mass_t": 1019.37928,
       "LCG_m": 67.92651,
@@ -71,6 +77,7 @@
     },
     {
       "id": "LW_BHD3",
+      "bulkhead_index": 3,
       "category": "Lightweight",
       "mass_t": 218.64947,
       "LCG_m": 81.54156,
@@ -79,6 +86,7 @@
     },
     {
       "id": "LW_HOLD3",
+      "span_space": "HOLD_3",
       "category": "Lightweight",
       "mass_t": 1010.51511,
       "LCG_m": 95.94992,
@@ -91,6 +99,7 @@
     },
     {
       "id": "LW_BHD4",
+      "bulkhead_index": 4,
       "category": "Lightweight",
       "mass_t": 218.64947,
       "LCG_m": 110.10045,
@@ -99,6 +108,7 @@
     },
     {
       "id": "LW_HOLD2",
+      "span_space": "HOLD_2",
       "category": "Lightweight",
       "mass_t": 1005.59057,
       "LCG_m": 124.74679,
@@ -111,6 +121,7 @@
     },
     {
       "id": "LW_BHD5",
+      "bulkhead_index": 5,
       "category": "Lightweight",
       "mass_t": 197.96641,
       "LCG_m": 138.65933,
@@ -119,6 +130,7 @@
     },
     {
       "id": "LW_HOLD1",
+      "span_space": "HOLD_1",
       "category": "Lightweight",
       "mass_t": 706.17869,
       "LCG_m": 151.32242,
@@ -131,6 +143,7 @@
     },
     {
       "id": "LW_FORE",
+      "span_space": "FORE_PEAK",
       "category": "Lightweight",
       "mass_t": 354.56671,
       "LCG_m": 168.57674,
@@ -461,7 +474,7 @@
         "density_t_m3": 0.8403361344537815,
         "free_surface": false,
         "hold_id": "HOLD_1",
-        "mass_t": 5393.285
+        "mass_t": 5393.29
       },
       {
         "id": "CARGO_HOLD_2",
@@ -470,7 +483,7 @@
         "density_t_m3": 0.8403361344537815,
         "free_surface": false,
         "hold_id": "HOLD_2",
-        "mass_t": 7382.562
+        "mass_t": 7382.56
       },
       {
         "id": "CARGO_HOLD_3",
@@ -479,7 +492,7 @@
         "density_t_m3": 0.8403361344537815,
         "free_surface": false,
         "hold_id": "HOLD_3",
-        "mass_t": 6868.993
+        "mass_t": 6868.99
       },
       {
         "id": "CARGO_HOLD_4",
@@ -488,7 +501,7 @@
         "density_t_m3": 0.8403361344537815,
         "free_surface": false,
         "hold_id": "HOLD_4",
-        "mass_t": 6282.267
+        "mass_t": 6282.27
       },
       {
         "id": "CARGO_HOLD_5",
@@ -497,7 +510,7 @@
         "density_t_m3": 0.8403361344537815,
         "free_surface": false,
         "hold_id": "HOLD_5",
-        "mass_t": 5815.993
+        "mass_t": 5815.99
       }
     ],
     "alternate": [
@@ -508,7 +521,7 @@
         "density_t_m3": 3.0,
         "free_surface": false,
         "hold_id": "HOLD_1",
-        "mass_t": 8473.776492
+        "mass_t": 8473.63
       },
       {
         "id": "CARGO_HOLD_3",
@@ -526,7 +539,7 @@
         "density_t_m3": 3.0,
         "free_surface": false,
         "hold_id": "HOLD_5",
-        "mass_t": 9476.476064
+        "mass_t": 9476.48
       }
     ]
   },

@@ -18,6 +18,36 @@ def aggregate(items):
     return result
 
 
+def grouped_lightship(config, dims, masses):
+    """由用户指定机电和舾装分段，其余为钢料。组内分布保持母型质量比例。"""
+    sizing = config['design']['sizing']
+    mapping = sizing['weight_groups']
+    source = config['loading']['lightweight_components']
+    ids = {item['id'] for item in source}
+    assigned = {}
+    for group in ('outfit', 'machinery'):
+        for ident in mapping[group]:
+            if ident not in ids or ident in assigned:
+                raise ValueError(f'空船重量分组编号重复或不存在：{ident}')
+            assigned[ident] = group
+    base = sizing['layout_reference_m']
+    sx, sy, sz = [dims[k]/v for k,v in zip(('lbp_m','beam_m','depth_m'),base)]
+    items = []
+    for group in ('steel','outfit','machinery'):
+        parts = [item for item in source if assigned.get(item['id'], 'steel') == group]
+        total = math.fsum(item['mass_t'] for item in parts)
+        if total <= 0:
+            raise ValueError(f'空船重量分组 {group} 需要正的基准质量。')
+        for item in parts:
+            part = dict(item, weight_group=group, mass_t=item['mass_t']*masses[group+'_t']/total,
+                        LCG_m=item['LCG_m']*sx, TCG_m=item.get('TCG_m',0.)*sy,
+                        KG_m=item['KG_m']*sz, FSM_tm=0.)
+            if 'span_m' in item:
+                part['span_m'] = [x*sx for x in item['span_m']]
+            items.append(part)
+    return items
+
+
 def calculate_case(items,lightweight):
     deadweight=aggregate(items)
     total=aggregate([lightweight]+items)
@@ -29,6 +59,15 @@ def calculate_case(items,lightweight):
 
 def load_item(ctx, spec):
     row = dict(spec)
+    # 空船分段按新舱界更新范围，保留原分段重心的相对位置。
+    if 'span_space' in row:
+        space = next(s for s in ctx.data[3]['compartments'] if s['id']==row['span_space'])
+        a,b = row['span_m']
+        ratio = (row['LCG_m']-a)/(b-a)
+        row['span_m'] = [space['start_m'],space['end_m']]
+        row['LCG_m'] = space['start_m']+ratio*(space['end_m']-space['start_m'])
+    if 'bulkhead_index' in row:
+        row['LCG_m'] = ctx.data[3]['layout']['bulkhead_centers_x_m'][row['bulkhead_index']]
     row.setdefault('category', 'Mass Load')
     if 'hold_id' in row and row['hold_id'] not in {
             space['id'] for space in ctx.data[3]['compartments'] if space['category'] == 'cargo'}:
@@ -148,7 +187,14 @@ def run(ctx):
                            **calculated['total']))
         item_rows.extend(dict(case_id=cid, **item) for item in light_items + items)
     out = ctx.output(7)
-    result = dict(cases=cases)
+    groups = []
+    for case in cases:
+        items = case['lightweight_components']
+        for key in dict.fromkeys(item.get('weight_group','原始分段') for item in items):
+            parts = [i for i in items if i.get('weight_group','原始分段')==key]
+            groups.append(dict(case_id=case['case_id'], group=key, **aggregate(parts)))
+    write_csv(out/'lightship_groups.csv', groups)
+    result = dict(cases=cases, lightship_groups=groups)
     save_json(out/'weights.json', result)
     write_csv(out/'weights.csv', totals)
     write_csv(out/'items.csv', item_rows)

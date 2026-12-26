@@ -3,7 +3,7 @@ import {
 } from "./case-model.mjs";
 
 const panels = [
-  { id: "design", title: "主尺度与参数", groups: ["sizing", "parameters", "dimensions"] },
+  { id: "design", title: "主尺度与参数", groups: ["sizing", "dimensions", "search", "ranges", "parameters", "reference"] },
   { id: "source", title: "算例与母型", groups: ["identity", "mother", "loading"] },
   { id: "tasks", title: "计算与图纸", groups: ["tasks", "powering", "design_assessment", "drawings"] },
   { id: "advanced", title: "高级设置", description: "按需覆盖模型和计算默认值。", groups: ["motherDimensions", "environment", "mesh", "hydro", "compartments", "stability"] },
@@ -121,7 +121,7 @@ function activatePanel(id) {
   activePanel = id;
   const links = $("group-nav");
   links.replaceChildren(element("p", "nav-heading", "本页内容"));
-  for (const group of $(`panel-${id}`).querySelectorAll(".field-group")) {
+  for (const group of $(`panel-${id}`).querySelectorAll(".field-group:not([hidden])")) {
     const link = element("a", "group-link", group.firstElementChild.textContent);
     link.href = "#" + group.id;
     link.addEventListener("click", () => {
@@ -206,6 +206,10 @@ function updateField(field, value) {
     fieldErrors.set(field.path, error.message);
     showFieldError(entry, error.message);
   }
+  if (["design.sizing.mode","design.sizing.locked","design.sizing.method","design.sizing.condition"].includes(field.path)) {
+    syncSizing();
+    activatePanel(activePanel);
+  }
   updateSummary();
   queueDraftSave();
 }
@@ -287,7 +291,24 @@ function renderField(field, panelId) {
   const wrapper = element("div", "field");
   const value = displayedValue(field);
   let control;
-  if (field.type === "choices") {
+  if (field.path === "design.sizing.mode") {
+    wrapper.classList.add("wide");
+    control = element("fieldset", "mode-switch");
+    control.id = id;
+    control.setAttribute("aria-label", field.label);
+    for (const option of field.options) {
+      const label = element("label");
+      const input = element("input");
+      input.type = "radio";
+      input.name = field.path;
+      input.value = option.value;
+      input.checked = option.value === value;
+      input.onchange = () => updateField(field, input.value);
+      label.append(input, element("span", "", option.label));
+      control.append(label);
+    }
+    wrapper.append(control, element("p", "mode-note"));
+  } else if (field.type === "choices") {
     wrapper.classList.add("wide");
     control = renderChoices(field, value, id);
     wrapper.append(control);
@@ -407,19 +428,49 @@ function renderForm() {
     }
     editor.append(content);
   }
+  syncSizing();
+  sectionNav.hidden = false;
+  activatePanel(activePanel);
+  updateSummary();
+}
+
+function syncSizing() {
+  const settings = draft.design?.sizing ?? {};
+  const mode = settings.mode ?? "manual";
+  const locked = displayedValue(fieldDefinitions.get("design.sizing.locked"));
+  const notes = {
+    manual: "直接采用输入尺度。可填写空船重量及结构吃水下的核对参数。",
+    approx: "先按母型载重量系数估算排水量，再用诺曼系数修正，最后用三维网格复核。",
+    semi: "勾选要保持不变的尺度，在下方填写锁定值。程序调整其余尺度，并与四种近似方案比较。",
+    auto: "先扫描尺度组合，再以三维网格复算候选并在优选方案附近细化。" +
+      (settings.condition && settings.condition !== "summer" ? "指定吃水时优先调整垂线间长以闭合载重量。" : "各候选按目标载重量反算夏季吃水。") + "EEDI 仅用于计算和比较，不参与设计校核、方案筛选或寻优排序。",
+  };
+  $("summary-mode").textContent = fieldDefinitions.get("design.sizing.mode").options.find(o=>o.value===mode)?.label ?? mode;
+  editor.querySelector(".mode-note").textContent = notes[mode] ?? "";
+  const visible = (path, show) => { fields.get(path).control.closest(".field").hidden = !show; };
+  visible("design.sizing.locked", mode==="semi");
+  visible("design.sizing.method", mode==="approx");
+  visible("design.sizing.weight_groups", mode!=="manual");
+  $("group-search").hidden = $("group-ranges").hidden = mode!=="auto";
+  $("group-parameters").hidden = mode!=="manual";
+  $("group-dimensions").hidden = mode!=="manual" && !(mode==="semi" && locked.length);
+  $("group-dimensions").firstElementChild.textContent = mode==="semi" ? "锁定值" : "主尺度输入";
+  for (const key of fields.keys()) {
+    if (key.startsWith("design.target_dimensions.")) visible(key, mode==="manual" || locked.includes(key.split(".").at(-1)));
+  }
+  $("group-reference").querySelector(".group-description").textContent = mode==="manual"
+    ? "手动输入时可选填母型重量，用于复核。填写非货载重和积载因数后校核净舱容。"
+    : "母型重量用于估算空船重量。填写非货载重和积载因数后校核净舱容。";
   searchItems.clear();
   $("field-list").replaceChildren();
-  for (const group of groups.values()) {
+  for (const group of FIELD_GROUPS) {
     for (const field of group.fields) {
-      if (!fields.has(field.path)) continue;
+      if (!fields.has(field.path) || fields.get(field.path).control.closest(".field[hidden],.field-group[hidden]")) continue;
       const text = group.title + " · " + field.label;
       searchItems.set(text, field.path);
       $("field-list").append(new Option(text, text));
     }
   }
-  sectionNav.hidden = false;
-  activatePanel(activePanel);
-  updateSummary();
 }
 
 async function api(url, options) {
@@ -533,11 +584,11 @@ function reportIssues(issues, message) {
 }
 
 function editedIssues() {
-  return [...fieldErrors].map(([path, message]) => ({ path, message }));
+  return [...fieldErrors].filter(([path]) => !fields.get(path).control.closest(".field[hidden],.field-group[hidden]")).map(([path, message]) => ({ path, message }));
 }
 
 $("export-case").addEventListener("click", () => {
-  if (fieldErrors.size) {
+  if (editedIssues().length) {
     reportIssues(editedIssues(), "请先修正格式错误，再导出 JSON。");
     return;
   }
@@ -564,7 +615,7 @@ $("export-case").addEventListener("click", () => {
 
 function setBusy(value) {
   runBusy = value;
-  runButton.disabled = value || !draft;
+  runButton.disabled = $("size-only").disabled = value || !draft;
   runButton.textContent = value ? "计算进行中…" : "开始计算";
 }
 
@@ -575,7 +626,52 @@ function showRunStatus(status, label, message = "") {
   $("run-message").hidden = !message;
 }
 
+async function showSizingResult(url, id) {
+  const panel = $("sizing-result");
+  panel.hidden = true;
+  if (!url) return;
+  let data;
+  try { data = await api(url); } catch { return; }
+  if (activeRunId !== id) return;
+  const row = data.chosen;
+  const label = data.mode === "auto" && !data.reviews ? "初筛推荐" : "本次采用";
+  panel.replaceChildren(element("h3", "", row ? label + " · " + row.code : "本次未选定方案"));
+  const mode = fieldDefinitions.get("design.sizing.mode").options.find(o=>o.value===data.mode)?.label;
+  const search = data.search;
+  panel.append(element("p", "", search ? "扫描 " + search.scanned + " 组，复算 " + search.evaluated + " 组，通过 " + search.feasible + " 组" : mode));
+  const preview = data.mode === "approx" ? data.rows[0] : null;
+  const dimensions = row?.dimensions ?? (preview?.dimensions.lbp_m ? preview.dimensions : data.estimate);
+  if (data.reviews) panel.append(element("p", "", "整船复核 " + data.reviews.length + " 组，通过 " + data.reviews.filter(r=>!r.issues.length).length + " 组"));
+  if (dimensions) {
+    if (!row) panel.append(element("p", "", "近似方案未通过校核，以下尺度仅供参考"));
+    const list = element("dl", "summary");
+    for (const key of ["loa_m","lbp_m","beam_m","depth_m","design_draft_m","scantling_draft_m"]) {
+      const value = dimensions[key];
+      const item = element("div");
+      item.append(element("dt","",fieldDefinitions.get("design.target_dimensions."+key).label),
+                  element("dd","",Number(value.toFixed(4))+" m"));
+      list.append(item);
+    }
+    panel.append(list);
+  }
+  if (row) {
+    const review = data.reviews?.find(r=>r.code===row.code);
+    if (review) panel.append(element("p","","结构吃水余量 " + review.draft_mm.toFixed(2) + " mm，最小 GM " + review.gm_m.toFixed(3) + " m"));
+    if (row.fill_margin_pct != null) panel.append(element("p","",row.critical_case + " · " + row.critical_space + " 装载率余量 " + row.fill_margin_pct.toFixed(2) + " 个百分点"));
+    if (row.summer_draft_m != null) panel.append(element("p","","夏季吃水 " + row.summer_draft_m.toFixed(3) + " m"));
+    if (row.freeboard_margin_mm != null) panel.append(element("p","","干舷余量 " + row.freeboard_margin_mm.toFixed(1) + " mm"));
+    if (row.cost_10k != null) panel.append(element("p","","概算 " + row.cost_10k.toFixed(1) + " 万元"));
+  } else {
+    const reasons = [...new Set((data.reviews ?? data.rows).flatMap(r=>r.issues))].slice(0,3);
+    for (const reason of reasons) panel.append(element("p", "", reason));
+    if (!reasons.length) panel.append(element("p", "", "请调整搜索范围或约束。"));
+  }
+  panel.hidden = false;
+}
+
 function showRunOutputs(artifacts) {
+  const json = artifacts.find(a=>a.url.endsWith("/principal_design.json") && a.url.startsWith("/runs/"+activeRunId+"/"));
+  showSizingResult(json?.url, activeRunId);
   const list = $("output-links");
   list.replaceChildren();
   for (const { label, url } of artifacts) {
@@ -612,6 +708,13 @@ function trackRun(id) {
 function runningLabel(log) {
   const stages = [...log.matchAll(/^\[(\d{2})\] (RUN|CACHE) /gm)];
   const [, number, action] = stages.at(-1) ?? [];
+  const progress = [...log.matchAll(/复算 (\d+\/\d+)/g)].at(-1);
+  if (number === "02" && progress) return "主尺度复算 · " + progress[1];
+  const lastReview = log.lastIndexOf("] 整船复核");
+  if (lastReview >= 0 && lastReview > log.lastIndexOf("整船复核结束")) {
+    const codes = [...log.matchAll(/\[02\.(P\d+)\] 整船复核/g)].map(m=>m[1]);
+    if (codes.length) return "整船复核 · " + codes.join("、");
+  }
   const task = TASK_OPTIONS[Number(number) - 1];
   return task ? `${action === "CACHE" ? "读取缓存" : "正在计算"} · ${number} ${task.label}` : "正在计算";
 }
@@ -659,7 +762,8 @@ $("case-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (runBusy || !draft) return;
   for (const entry of fields.values()) showFieldError(entry, "");
-  const issues = fieldErrors.size ? editedIssues() : validateCase(draft);
+  const config = event.submitter?.id === "size-only" ? {...draft, tasks:["principal_design"]} : draft;
+  const issues = [...editedIssues(), ...validateCase(config)];
   if (issues.length) {
     reportIssues(issues, "请检查算例输入。");
     return;
@@ -679,7 +783,7 @@ $("case-form").addEventListener("submit", async (event) => {
     const { id, reused } = await api("/api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config: draft, baseId }),
+      body: JSON.stringify({ config, baseId }),
     });
     trackRun(id);
     if (reused) showNotice("已复用相同输入的计算结果。");

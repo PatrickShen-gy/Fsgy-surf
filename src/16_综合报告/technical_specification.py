@@ -41,8 +41,8 @@ def technical_sections(ctx):
         hydro = data[5]
         balance = hydro['principal_particulars']['deadweight_balance']
         sections[5] = '<h3>吃水和载重量</h3>'+table([{
-            '设计吃水 / m':hydro['design_point']['draft_m'], '拟定夏季吃水 / m':balance['draft_m'],
-            '结构吃水 / m':hydro['scantling_point']['draft_m'], '夏季载重量 / t':balance['deadweight_t']}])
+            '设计吃水 / m':hydro['design_point']['draft_m'], '拟定夏季吃水 / m':balance['summer_draft_m'],
+            '结构吃水 / m':hydro['scantling_point']['draft_m'], '夏季载重量 / t':balance['summer_deadweight_t']}])
     holds = sorted((r for r in hull['compartments'] if r['category']=='cargo'), key=lambda r:r['id'])
     total = sum(r['net_volume_m3'] for r in holds)
     sections[6] = ('<h3>散装舱容</h3><p>货舱边界已扣除双层底和边舱占用空间。净容积系数为课程估算值，'
@@ -123,7 +123,7 @@ def technical_sections(ctx):
         sections[15] = (
             f'<h3>能效及建造概算</h3><p>EEDI 达到值 {eedi["attained_g_t_nm"]:.4f}，'
             f'第三阶段要求值 {eedi["required_g_t_nm"]:.4f} g CO₂/(t·n mile)，'
-            f'{"满足要求" if eedi["meets_required"] else "超过限值"}，列作能效对照。</p>'
+            f'相对限值偏差 {eedi["excess_percent"]:+.2f}%。EEDI 仅用于计算和比较，不参与设计校核、方案筛选或寻优排序。</p>'
             f'<p>价格基准年为 {cost["price_year"]} 年。采用{escape(cost["price_basis"])}。全船钢料预算取 {steel:,.2f} t，'
             f'模型统计的 {hull["structure_mass_t"]:,.2f} t 仅含船壳与主要隔板，不重复计价。</p>'
             f'<p>直接费用 {cost["direct_CNY"]/10000:,.2f} 万元，计入 {cost["contingency_fraction"]:.0%} 不可预见费后，'

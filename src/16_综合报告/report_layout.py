@@ -8,6 +8,10 @@ DIMENSIONS = [
     ('loa_m', '总长 LOA'), ('lbp_m', '垂线间长 LBP'), ('beam_m', '型宽 B'),
     ('depth_m', '型深 D'), ('design_draft_m', '设计吃水 T'), ('scantling_draft_m', '结构吃水 Ts'),
 ]
+PURPOSES = {'cargo': '货舱', 'ballast_water': '压载水', 'fresh_water': '淡水',
+            'diesel_oil': '柴油', 'service_liquid': '杂用液体',
+            'fuel_oil': '燃油', 'lubricating_oil': '滑油', 'machinery': '机舱',
+            'void': '空舱', 'unassigned': '未指定用途'}
 CHAPTERS = {
     1: '母型船输入', 2: '主尺度确定与方案比较', 3: '三维船型与空间划分', 4: '邦戎曲线', 5: '静水力',
     6: '舱容、重心与自由液面', 7: '装载重量与重心', 8: '平衡浮态',
@@ -23,6 +27,72 @@ GROUPS = [
 
 def relative_url(path, directory):
     return quote(os.path.relpath(path, directory).replace(os.sep, '/'))
+
+
+def mesh_summary(study):
+    if not study:
+        return ''
+    from fsgy_surf.reporting.html import table
+    quality, point = study['quality'], study['hydro']
+    x, y, z = quality['worst_center_m']
+    body = '<h3>外板网格质量</h3>'+table([{
+        '三角面数': quality['faces'], '最小角 / °': quality['min_angle_deg'],
+        '最小角 5% 分位 / °': quality['p05_angle_deg'], '小于 10° 的面数': quality['below_10_deg'],
+        '最大长短边比': quality['max_edge_ratio'], '长短边比 95% 分位': quality['p95_edge_ratio']}])
+    body += (f'<p class="note">最小角所在面中心（X, Y, Z）为（{x:.3f}, {y:.3f}, {z:.3f}）m。'
+             f'设计吃水 {point["draft_m"]:g} m 时，方形系数为 {point["CB"]:.5f}，'
+             f'浮心距艉垂线 {point["LCB"]:.3f} m。</p>')
+    if shape := study.get('shape'):
+        body += table([{'变长方式': '9～13 站增减' if shape.get('preserve_ends') else '全长缩放',
+                        '中段附加量 / m': shape['middle_delta_m'],
+                        '前体向艏移站 / m': shape['fore_shift_m'],
+                        '后体向艉移站 / m': shape['aft_shift_m']}])
+        if shifts := shape.get('sac_shift_m'):
+            body += table([{f'{station} 站附加移量 / m':value for station,value in zip((3,6,15,18),shifts)}])
+    if sac := study.get('sac'):
+        from fsgy_surf.reporting.html import chart
+        body += '<h3>设计水线下横剖面面积曲线</h3>'
+        body += chart('横剖面面积曲线 SAC', [('面积',[p['x_m'] for p in sac['points']],
+                       [p['area_m2'] for p in sac['points']])], '距 AP / m', '面积 / m²')
+        body += table([{'Cm':sac['cm'], 'Cp':sac['cp'], '网格型排水体积 / m³':point['VOLM'],
+                        '邦戎积分 / m³':sac['volume_m3'], '体积偏差 / %':sac['volume_error_pct'],
+                        '邦戎 LCB / m':sac['lcb_m'], 'LCB 偏差 / mm':sac['lcb_error_mm']}])
+    if study.get('levels'):
+        body += '<h3>平浮网格收敛对比</h3>'+table([{
+            '网格': row['level'], '封闭面数': row['faces'], '排水量 / t': row['DISP'],
+            '等效吃水差 / mm': row['equivalent_mm'], '湿表面积 / m²': row['WSA'],
+            '水线面面积 / m²': row['WLA'], 'LCB / m': row['LCB'], 'VCB / m': row['VCB']}
+            for row in study['levels']])
+        body += '<p class="note">等效吃水差按各级排水量与细网格的差值及细网格每厘米吃水吨数折算。</p>'
+        if 'gz15_m' in study['levels'][0]:
+            body += '<h3>纵倾与横倾网格收敛对比</h3>'
+            body += f'<p>纵倾取艏吃水减艉吃水 1 m。横倾取 15°，按设计网格排水量和纵向浮心固定重量与纵向重心，允许自由纵倾。假定 KG 为 {study["levels"][0]["kg_m"]:.3f} m，不计自由液面。偏差以细网格为基准。</p>'
+            body += table([{'网格':v['level'], '纵倾排水量 / t':v['trim1_disp_t'],
+                            '排水量差 / t':v['delta_trim1_disp_t'], '纵倾 LCB 差 / mm':1000*v['delta_trim1_lcb_m'],
+                            '平浮 GM / m':v['gm_m'], 'GM 差 / mm':1000*v['delta_gm_m'],
+                            'GZ / m':v['gz15_m'], 'GZ 差 / mm':1000*v['delta_gz15_m']} for v in study['levels']])
+    return body
+
+
+def model_section(url, geometry):
+    groups = {}
+    for space in geometry['compartments']:
+        purpose = space['purpose']
+        groups.setdefault(purpose, []).append(space['volume_m3'])
+    rows = ''.join(
+        f'<tr><td>{escape(PURPOSES.get(key, key))}</td><td>{len(volumes)}</td>'
+        f'<td>{sum(volumes):,.2f}</td></tr>'
+        for key, volumes in sorted(groups.items(), key=lambda item: -sum(item[1]))
+    )
+    return (
+        '<div class="model-heading"><h3>船体与分舱模型</h3>'
+        f'<a href="{escape(url)}" target="_blank" rel="noopener">独立查看 ↗</a></div>'
+        f'<iframe class="model" src="{escape(url)}" title="三维船体与空间分舱" loading="lazy"></iframe>'
+        + mesh_summary(geometry.get('mesh_study'))
+        + '<h3>各用途空间容积</h3><div class="scroll"><table><thead><tr>'
+        '<th>用途</th><th>区块数</th><th>几何容积 / m³</th></tr></thead>'
+        f'<tbody>{rows}</tbody></table></div>'
+    )
 
 
 def document(case_name, report_name, sections, dimensions, links=(), *, overview='', extra_style=''):
@@ -80,13 +150,13 @@ def document(case_name, report_name, sections, dimensions, links=(), *, overview
 STYLE = '''
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fff, #17181c);
-  --panel: light-dark(#f6f6f8, #202127);
-  --ink: light-dark(#1c1e24, #f1f1f3);
-  --muted: light-dark(#505461, #b6bac5);
-  --line: light-dark(#dedfe5, #383a43);
-  --accent: light-dark(#344bc4, #aabaff);
-  --accent-bg: light-dark(#ebefff, #293257);
+  --paper: light-dark(#fff, #10202b);
+  --panel: light-dark(#eff5f7, #192e3a);
+  --ink: light-dark(#193448, #f1f1f3);
+  --muted: light-dark(#486171, #b6bac5);
+  --line: light-dark(#d5e2e7, #334854);
+  --accent: light-dark(#006e76, #75dbe0);
+  --accent-bg: light-dark(#dcf2f1, #183f46);
   --curve0: light-dark(#096da3, #71d3ff);
   --curve1: light-dark(#a74d13, #f5aa70);
   --curve2: light-dark(#6547a7, #cbb1ff);
@@ -106,7 +176,10 @@ a { color: var(--accent); text-underline-offset: .2em; }
 main:focus { outline: none; }
 .skip-link { position: fixed; z-index: 5; left: 1rem; top: 1rem; padding: .4rem .8rem; background: var(--paper); transform: translateY(-200%); }
 .skip-link:focus { transform: none; }
-.masthead { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); }
+.masthead { position: sticky; top: 0; z-index: 3; background:#10354b; border-bottom:2px solid #25959b; }
+.masthead .brand { color:#fff; }
+.masthead :is(h1,.theme-control,.report-type) { color:#d8e9ef; border-color:#547485; }
+.masthead input,.masthead select { color:var(--ink); }
 .masthead-inner { min-height: var(--bar); max-width: 110rem; margin: auto; display: flex; align-items: center; gap: 1rem; padding: .5rem 1.6rem; }
 .brand { color: var(--accent); font-size: 1.15rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .report-type { border-left: 1px solid var(--line); padding-left: 1rem; color: var(--muted); font-size: .875rem; }
@@ -129,7 +202,7 @@ select { font: inherit; border: 1px solid var(--line); border-radius: .35rem; co
 .outline { padding: 2.1rem .85rem 1rem 0; }
 .outline nav { padding-left: .75rem; border-left: 1px solid var(--line); }
 .outline .topic a { padding-left: 1.05rem; font-size: .81rem; }
-main { width: 100%; min-width: 0; max-width: 76rem; margin: 0 auto; padding: 2rem clamp(1.3rem, 3vw, 3.1rem) 4rem; }
+main { width: 100%; min-width: 0; max-width: 76rem; margin: 0 auto; padding: 2rem clamp(1.3rem, 2.25vw, 2.6rem) 4rem; }
 .report-only { display: block; }
 .report-intro { padding-bottom: 1.35rem; border-bottom: 1px solid var(--line); }
 h1, h2, h3 { line-height: 1.35; }
@@ -150,20 +223,35 @@ p { margin: .8rem 0; }
 .chapter { padding: 1.8rem 0; border-bottom: 1px solid var(--line); }
 .chapter h2 span { margin-right: .65rem; font-size: .83rem; vertical-align: .15rem; }
 .note { color: var(--muted); font-size: .9rem; padding-left: .8rem; border-left: 2px solid var(--line); }
-.scroll { overflow: auto; margin: .75rem 0 1.1rem; border-block: 1px solid var(--line); }
+.scroll { isolation:isolate; overflow: auto; margin: .75rem 0 1.1rem; border-block: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
 th, td { padding:.62rem .7rem; border-bottom:1px solid var(--line); text-align:right; min-width:6rem; max-width:24rem; overflow-wrap:anywhere; }
 th { position:sticky; top:0; z-index:1; }
 td:first-child, th:first-child { text-align:left; background:var(--panel); position:sticky; left:0; }
 th:first-child { z-index:2; }
 .scroll { max-height: min(34rem,70vh); }
+.screening .scroll { margin-bottom:.5rem; }
+@media screen {
+  .screening th, .screening td { min-width:auto; max-width:none; white-space:nowrap; padding:.55rem .65rem; }
+}
+.screen-reasons { border-bottom:1px solid var(--line); font-size:.9rem; text-align:left; }
+.screen-reasons summary { padding:.55rem .8rem; color:var(--accent); cursor:pointer; font-weight:600; }
+.screen-reasons summary:hover, .screen-reasons[open] summary { background:var(--panel); }
+.screen-reasons ol { margin:.35rem 0 .65rem; padding-inline:3.2rem .75rem; font-variant-numeric:tabular-nums; }
+.screen-reasons li { padding:.35rem .3rem; line-height:1.65; break-inside:avoid; }
+.screen-reasons li + li { border-top:1px dashed var(--line); }
+.screen-reasons li::marker { color:var(--muted); }
 .chapter p { max-width:52em; }
 .chapter, .report-intro, .file-links li, .report-actions a { overflow-wrap:anywhere; min-width:0; }
 .formula { display:block; max-width:100%; margin:.8rem 0; padding:.7rem 1rem; overflow-x:auto; white-space:nowrap;
   font:1.05rem/1.9 "Cambria Math","Times New Roman","Microsoft YaHei",serif; color:var(--ink);
   background:var(--panel); border-left:3px solid var(--accent); font-variant-numeric:tabular-nums; }
 .formula sub,.formula sup { font-size:.74em; line-height:0; }
-.drawing { width:100%; display:block; background:#111d2b; }
+.drawing { width:100%; display:block; background:#111d2b; border-radius:.35rem; }
+#stage-13 section:has(.drawing) { margin-top:1.6rem; border-top:1px solid var(--line); }
+#stage-13 section:has(.drawing) h3 { display:inline-block; margin:1rem 1rem .75rem 0; }
+#stage-13 section:has(.drawing) p { display:inline-flex; align-items:center; gap:.6rem; font-size:.875rem; }
+#stage-13 section:has(.drawing) a { color:var(--accent); font-weight:600; }
 .report-label { font-weight:600; font-size:.9rem; color:var(--accent); margin:0 0 .4rem; }
 #jump { font:inherit; font-size:.9rem; background:var(--paper); color:var(--ink); border:1px solid var(--line);
   border-radius:.45rem; min-width:0; width:min(25vw,23rem); padding:.52rem .8rem; margin-inline:auto; }
@@ -171,7 +259,16 @@ th:first-child { z-index:2; }
 th { background: var(--panel); }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: var(--panel); }
-.model { display: block; width: 100%; height: clamp(22rem, 58vh, 37rem); border: 0; border-radius: .4rem; background: #111d2b; margin-block: 1rem; }
+.model-heading { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+.model-heading a { font-size:.86rem; white-space:nowrap; }
+.model { display:block; width:100%; height:clamp(31rem,65vh,44rem); border:1px solid var(--line); border-radius:.45rem; background:var(--paper); }
+.chapter h2 span { color:var(--accent); border-bottom:2px solid; font-size:1rem; }
+.chapters a[aria-current] { box-shadow:inset 3px 0 var(--accent); }
+.particulars { border-top:2px solid var(--accent); }
+.particulars dd { color:var(--accent); }
+tbody tr:nth-child(even):not(:hover) { background:color-mix(in srgb,var(--panel) 48%,transparent); }
+tbody tr:hover td { background:var(--accent-bg); }
+@media(max-width:48rem) { .model { height:36rem; } }
 .selector { display: flex; flex-wrap: wrap; gap: .45rem .8rem; align-items: center; margin: 1.15rem 0; color: var(--muted); }
 .source-files { margin-top: 1rem; padding-top: .6rem; border-top: 1px solid var(--line); }
 .source-files > summary, .chapter-menu > summary { cursor: pointer; }
@@ -221,7 +318,7 @@ tbody tr:hover { background: var(--panel); }
 }
 @media print {
   :root { color-scheme: light !important; }
-  .masthead, .chapters, .outline, .report-actions, .model, .selector, .source-files { display: none; }
+  .masthead, .chapters, .outline, .report-actions, .model-heading, .model, .selector, .source-files { display: none; }
   .page-shell { display: block; }
   main { padding: 0; max-width: none; }
   .report-intro, .chapter { border: 0; }
@@ -241,12 +338,34 @@ tbody tr:hover { background: var(--panel); }
 
 
 SCRIPT = '''
+// 打印时显示各方案明细，返回页面后恢复原来的折叠状态。
+let printDetails = [];
+window.addEventListener("beforeprint", () => {
+  printDetails = [...document.querySelectorAll(".screen-reasons:not([open]), details.analysis:not([open]):has(.screening)")];
+  printDetails.forEach(item => item.open = true);
+});
+window.addEventListener("afterprint", () => printDetails.forEach(item => item.open = false));
 const theme = document.getElementById("report-theme");
 const theme_key = "fsgy_surf_report_theme";
 try { theme.value = localStorage.getItem(theme_key) || "auto"; } catch {}
+// 离线打开时，各 HTML 文件的本地存储可能相互独立。
+const linkedTheme = new URLSearchParams(location.search).get("theme");
+if (["auto", "light", "dark"].includes(linkedTheme)) theme.value = linkedTheme;
 if (!theme.value) theme.value = "auto";
+const reportLinks = [...document.querySelectorAll('main a[href$=".html"]')];
+const model = document.querySelector("iframe.model");
+function syncModelTheme() {
+  model.contentWindow.postMessage({reportTheme: theme.value}, "*");
+}
+model?.addEventListener("load", syncModelTheme);
 function apply_theme() {
   document.documentElement.dataset.theme = theme.value;
+  if (model) syncModelTheme();
+  for (const link of reportLinks) {
+    const url = new URL(link.href);
+    url.searchParams.set("theme", theme.value);
+    link.href = url.href;
+  }
 }
 apply_theme();
 theme.addEventListener("change", () => {

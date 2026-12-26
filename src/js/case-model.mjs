@@ -50,39 +50,73 @@ export const FIELD_GROUPS = [
     ],
   },
   {
-    id: "sizing", title: "02 主尺度确定与方案比较",
-    description: "自动模式比较 A～D。半自动模式按下方锁定项计算 E。手动模式保留输入值。可单独勾选主尺度任务预览结果。",
+    id: "sizing", title: "主尺度确定方式",
     fields: [
       { path: "design.sizing.mode", label: "确定方式", type: "select", defaultValue: "manual",
-        options: [option("manual", "手动输入"), option("semi", "半自动（锁定部分参数）"), option("auto", "自动推荐")] },
+        options: [option("manual", "手动输入"), option("approx", "近似估算"),
+          option("semi", "半自动锁定"), option("auto", "全自动寻优")] },
+      positiveNumber("design.target_deadweight_t", "目标载重量", "t"),
       { path: "design.sizing.condition", label: "达到目标载重量的条件", type: "select", defaultValue: "summer",
         options: [option("summer", "反算夏季吃水"), option("design", "设计吃水"), option("scantling", "结构吃水")] },
-      { path: "design.sizing.locked", label: "半自动锁定项", type: "choices",
+      { path: "design.sizing.method", label: "近似方法", type: "select", defaultValue: "A",
+        options: [option("A", "A · 相似缩放"), option("B", "B · 调整船长和型宽"),
+          option("C", "C · 仅调整船长"), option("D", "D · 仅调整型宽")] },
+      { path: "design.sizing.locked", label: "锁定主尺度", type: "choices",
         options: dimensionLabels.map(([key,label]) => option(key,label)),
         defaultValue: ["beam_m","depth_m","design_draft_m","scantling_draft_m"] },
+    ],
+  },
+  {
+    id: "dimensions", title: "主尺度输入",
+    description: "空值由母型主尺度推算。",
+    fields: dimensionLabels.map(([key, label]) => positiveNumber("design.target_dimensions." + key, label, "m")),
+  },
+  {
+    id: "search", title: "寻优目标与约束",
+    fields: [
+      { path: "design.sizing.search.objective", label: "推荐偏好", type: "select", defaultValue: "balanced",
+        options: [option("balanced","综合均衡"),option("cost","建造成本最低"),
+          option("power","制动功率最低"),option("fuel","主机日油耗最低"),option("parent","母型改动最小")] },
+      { path: "design.sizing.search.levels", label: "每轴采样数", type: "integer", min: 3, max: 7, defaultValue: 3, hint: "可选 3、5、7" },
+      { path: "design.sizing.search.workers", label: "整船复核并行进程数", type: "integer", min: 1, max: 5, defaultValue: 2, hint: "内存较小时设为 1，依次计算。" },
+      { path: "design.sizing.search.review_count", label: "整船复核方案数", type: "integer", min: 0, max: 5, defaultValue: 3, unit: "组", hint: "开始计算时复核前 1～5 组。填 0 或仅计算主尺度时只做初筛。" },
+      { path: "design.sizing.search.min_draft_margin_mm", label: "各工况最小结构吃水余量", type: "number", min: 0, unit: "mm", placeholder: "0" },
+      positiveNumber("design.sizing.search.max_sf_t", "许用剪力绝对值（选填）", "t"),
+      positiveNumber("design.sizing.search.max_bm_tm", "许用弯矩绝对值（选填）", "t·m"),
+      { path: "design.sizing.search.budget", label: "网格复算上限", type: "integer", min: 1, max: 200, defaultValue: 16, unit: "组" },
+      { path: "design.sizing.search.min_freeboard_mm", label: "最小夏季干舷余量", type: "number", min: 0, unit: "mm", placeholder: "按干舷校核" },
+      positiveNumber("design.sizing.search.max_power_kw","主机额定功率上限","kW",{ placeholder: "按机桨匹配" }),
+    ],
+  },
+  {
+    id: "ranges", title: "主尺度搜索范围",
+    description: "每项填下限、上限，用逗号分隔。两端相等即固定。留空按母型相似缩放值自动取范围，总长保留母型艏艉伸出总量。",
+    fields: dimensionLabels.slice(1).map(([key,label], i) => numberList("design.sizing.search.ranges."+key, label, "m",
+      { min:0, exclusiveMin:true, placeholder:["自动 ±3%","自动 ±2%","自动 ±2.5%","自动 ±2%","自动 ±2%"][i] })),
+  },
+  {
+    id: "parameters", title: "手动重量及船型参数",
+    description: "空船重量可直接输入，或由结构吃水排水量减载重量求得。",
+    fields: [
+      positiveNumber("design.target_parameters.lightweight_t", "空船重量 LW₀", "t"),
+      positiveNumber("design.target_parameters.displacement_t", "结构吃水排水量 Δ", "t"),
+      positiveNumber("design.target_parameters.deadweight_t", "结构吃水载重量 DW", "t"),
+      positiveNumber("design.target_parameters.block_coefficient", "结构吃水方形系数 Cb", "", { max: 1 }),
+    ],
+  },
+  {
+    id: "reference", title: "母型重量与舱容条件",
+    description: "用母型重量估算空船重量。填写非货载重和积载因数后校核净舱容。",
+    fields: [
       positiveNumber("design.sizing.reference.displacement_t","母型结构吃水排水量","t"),
       positiveNumber("design.sizing.reference.density_t_m3","母型水密度","t/m³"),
       positiveNumber("design.sizing.reference.steel_t","母型钢料","t"),
       positiveNumber("design.sizing.reference.outfit_t","母型舾装","t"),
       positiveNumber("design.sizing.reference.machinery_t","母型机电","t"),
+      { path: "design.sizing.weight_groups", label: "空船重量分组（选填）", type: "json", shape: "object",
+        hint: '按分段编号指定机电与舾装，其余归钢料。留空沿用整体比例。', placeholder: '{"machinery":["LW_ER1","LW_ER2"],"outfit":["LW_PIPE","LW_SUPER"]}' },
       positiveNumber("design.sizing.noncargo_t","满载出港非货载重","t"),
       positiveNumber("design.sizing.stowage_m3_t","积载因数","m³/t"),
-    ],
-  },
-  {
-    id: "dimensions", title: "手动主尺度与锁定值",
-    description: "半自动只使用锁定项，空值按母型补齐。自动模式下这组值仅供手动方案对照。",
-    fields: dimensionLabels.map(([key, label]) => positiveNumber("design.target_dimensions." + key, label, "m")),
-  },
-  {
-    id: "parameters", title: "目标设计参数",
-    description: "目标载重量供三种模式共用。其余参数供手动方案使用，自动与半自动模式由程序估算空船重量。",
-    fields: [
-      positiveNumber("design.target_deadweight_t", "目标载重量", "t"),
-      positiveNumber("design.target_parameters.lightweight_t", "空船重量 LW₀", "t"),
-      positiveNumber("design.target_parameters.displacement_t", "结构吃水排水量 Δ", "t"),
-      positiveNumber("design.target_parameters.deadweight_t", "结构吃水载重量 DW", "t"),
-      positiveNumber("design.target_parameters.block_coefficient", "结构吃水方形系数 Cb", "", { max: 1 }),
     ],
   },
   {
@@ -98,7 +132,7 @@ export const FIELD_GROUPS = [
   },
   {
     id: "design_assessment", title: "EEDI 与建造成本",
-    fields: [{ path: "design_assessment", label: "EEDI 参考状态、燃料及建造预算", type: "json", shape: "object" }],
+    fields: [{ path: "design_assessment", label: "EEDI 参考状态、燃料及建造预算", hint: "EEDI 仅用于计算和比较，不参与设计校核、方案筛选或寻优排序。", type: "json", shape: "object" }],
   },
   {
     id: "mother", title: "母型图纸",
@@ -142,9 +176,21 @@ export const FIELD_GROUPS = [
       {
         path: "mesh.loft_method", label: "纵向放样", type: "select", defaultValue: "pchip",
         options: [option("pchip", "保形三次插值"), option("surface", "母型分片曲面"),
+          option("adaptive", "双向自适应曲面"),
           option("linear", "线性放样")],
       },
-      positiveNumber("mesh.chord_tolerance_mm", "纵向弦差限值", "mm", { defaultValue: 12 }),
+      positiveNumber("mesh.chord_tolerance_mm", "网格弦差目标", "mm", { defaultValue: 12 }),
+      { path: "mesh.convergence", label: "四级网格收敛分析", type: "checkbox", defaultValue: false },
+      positiveNumber("mesh.study_kg_m", "收敛试验 KG（默认半型深）", "m"),
+      { path: "mesh.preserve_ends", label: "船长变化集中在 9～13 站", type: "checkbox", defaultValue: false },
+      { path: "mesh.middle_delta_m", label: "中段附加增减量（固定垂线间长）", type: "number", unit: "m", defaultValue: 0 },
+      { path: "mesh.fore_shift_m", label: "前体移站量（向艏为正）", type: "number", unit: "m", defaultValue: 0 },
+      { path: "mesh.aft_shift_m", label: "后体移站量（向艉为正）", type: "number", unit: "m", defaultValue: 0 },
+      { path: "mesh.local_refine", label: "自适应网格局部加密", type: "checkbox", defaultValue: false, hint: "双向自适应曲面下加密艏艉、设计水线及舭部。" },
+      numberList("mesh.sac_shift_m", "SAC 控制站移量", "m", { placeholder: "0, 0, 0, 0", hint: "依次输入 3、6、15、18 站的附加移量，向艏为正。" }),
+      positiveNumber("mesh.target_cp", "目标 Cp（与 Cb 二选一）", "", { max: 1 }),
+      positiveNumber("mesh.target_cb", "目标 Cb（设计吃水，选填）", "", { max: 1 }),
+      positiveNumber("mesh.target_lcb_m", "目标 LCB（距 AP，与 Cb 或 Cp 同填）", "m"),
       positiveNumber("mesh.shell_thickness_mm", "船壳板厚", "mm", { defaultValue: 12 }),
       positiveNumber("mesh.bulkhead_thickness_mm", "横舱壁板厚", "mm", { defaultValue: 8 }),
       positiveNumber("mesh.partition_thickness_mm", "内舷纵隔板厚", "mm", { defaultValue: 8 }),
@@ -206,6 +252,9 @@ export const FIELD_GROUPS = [
   {
     id: "drawings", title: "设计图纸设置", advanced: true,
     fields: [
+      {
+        path: "drawings.line_tolerance_mm", label: "型线细化弦差（0 沿用计算网格）", type: "number", min: 0, unit: "mm", defaultValue: 0,
+      },
       {
         path: "drawings.template", label: "出图版式", type: "select", defaultValue: "mother_35000",
         options: [option("mother_35000", "35000 t 母型版式"), option("simple", "简化版式")],
@@ -385,11 +434,30 @@ export function validateCase(config) {
   const mode = getFieldValue(config, "design.sizing.mode") ?? "manual";
   if (mode !== "manual") {
     if (!getFieldValue(config, "design.target_deadweight_t")) {
-      add("design.target_deadweight_t", "自动与半自动模式需要目标载重量。");
+      add("design.target_deadweight_t", "当前模式需要目标载重量。");
     }
     for (const field of fields.filter(f => f.path.startsWith("design.sizing.reference."))) {
       if (!getFieldValue(config, field.path)) add(field.path, "请填写" + field.label + "。");
     }
+  }
+  const weights = config.design?.sizing?.weight_groups;
+  if (mode !== "manual" && weights && Object.keys(weights).length &&
+      !["outfit","machinery"].every(key => Array.isArray(weights[key]) && weights[key].length)) {
+    add("design.sizing.weight_groups", "请填写 outfit 和 machinery 分段编号列表。");
+  }
+  if (mode === "auto") {
+    const s = config.design.sizing.search ?? {};
+    const prefix = "design.sizing.search.";
+    if (s.review_count === 0 && [s.max_sf_t,s.max_bm_tm,s.min_draft_margin_mm].some(v=>v!=null)) add(prefix+"review_count","已设置整船复核约束，复核数至少为 1。");
+    if (![3,5,7].includes(s.levels ?? 3)) add(prefix+"levels", "每轴采样数应为 3、5 或 7。");
+    for (const [key,label] of dimensionLabels.slice(1)) {
+      const pair = s.ranges?.[key];
+      if (pair && (pair.length !== 2 || pair[1] < pair[0])) add(prefix+"ranges."+key, label+"须按下限、上限填写。");
+    }
+    if (s.objective === "cost" && !config.design_assessment?.cost) add(prefix+"objective", "造价优先需要建造成本设置。");
+    if ((["power","cost","fuel"].includes(s.objective) || s.max_power_kw != null) && !config.powering) add(prefix+"objective", "请先配置机桨匹配参数。");
+    if (s.objective === "fuel" && !config.powering?.engine?.sfoc_curve) add(prefix+"objective", "日油耗比较需要主机比油耗曲线。");
+    if (s.min_freeboard_mm != null && !config.hydrostatics?.freeboard) add(prefix+"min_freeboard_mm", "请先配置干舷计算参数。");
   }
   if (!record(config.design) || (method !== undefined && method !== "affine")) {
     add("design.method", "算例须包含 design 对象，设计方法须为 affine。");
@@ -403,10 +471,20 @@ export function validateCase(config) {
     if (value !== undefined && !record(value)) add(path, "此项应为 JSON 对象。");
   }
   for (const field of fields) {
+    if (mode !== "auto" && field.path.startsWith("design.sizing.search.")) continue;
     const message = validateField(field, getFieldValue(config, field.path));
     if (message) add(field.path, "请检查" + field.label + "。" + message);
   }
 
+  const cb = config.mesh?.target_cb, lcb = config.mesh?.target_lcb_m;
+  if (config.mesh?.sac_shift_m && config.mesh.sac_shift_m.length !== 4) add("mesh.sac_shift_m", "请填写四个移站量。");
+  const cp = config.mesh?.target_cp;
+  if (cb != null && cp != null) add("mesh.target_cp", "Cb 和 Cp 只需指定一个。");
+  if ((cb != null || cp != null) !== (lcb != null)) add("mesh.target_cb", "请同时填写目标 LCB 和 Cb 或 Cp。");
+  if (config.mesh?.local_refine && config.mesh.loft_method !== "adaptive") add("mesh.local_refine", "局部加密需要双向自适应曲面。");
+  if ((cb != null || cp != null) && (config.mesh.fore_shift_m || config.mesh.aft_shift_m)) {
+    add("mesh.fore_shift_m", "反求移站量时请将前后体手动移站量设为零。");
+  }
   const seenDrawings = new Set();
   for (const role of ["lines", "general_arrangement", "typical_section"]) {
     const path = "mother_ship.drawings." + role;
@@ -418,7 +496,10 @@ export function validateCase(config) {
     seenDrawings.add(name);
   }
 
-  const dimensions = getFieldValue(config, "design.target_dimensions") || {};
+  const inputs = getFieldValue(config, "design.target_dimensions") ?? {};
+  const locked = config.design?.sizing?.locked ?? dimensionLabels.slice(2).map(([key]) => key);
+  const dimensions = mode === "manual" ? inputs : mode === "semi" && Array.isArray(locked)
+    ? Object.fromEntries(locked.map(key => [key,inputs[key]])) : {};
   const { loa_m: loa, lbp_m: lbp, depth_m: depth } = dimensions;
   if (Number.isFinite(loa) && Number.isFinite(lbp) && loa <= lbp) {
     add("design.target_dimensions.loa_m", "总长必须大于垂线间长。");
@@ -427,6 +508,9 @@ export function validateCase(config) {
     if (Number.isFinite(dimensions[key]) && Number.isFinite(depth) && dimensions[key] > depth) {
       add("design.target_dimensions." + key, label + "不能大于型深。");
     }
+  }
+  if (dimensions.design_draft_m > dimensions.scantling_draft_m) {
+    add("design.target_dimensions.design_draft_m", "设计吃水不能大于结构吃水。");
   }
   const revision = getFieldValue(config, "drawings.revision");
   if (typeof revision === "string" && (/^(?:[a-z]:|[\\/])/i.test(revision) || revision.split(/[\\/]/).includes(".."))) {

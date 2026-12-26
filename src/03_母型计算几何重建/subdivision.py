@@ -10,6 +10,17 @@ TANK_COLORS = {'ballast_water': '#5891b3', 'fuel_oil': '#bc9a56',
                'lubricating_oil': '#ad8bb4', 'service_liquid': '#799c83'}
 
 
+def tank_mesh(start, end, aft_profile, fore_profile):
+    varying = not np.array_equal(aft_profile, fore_profile)
+    rings = []
+    for x in (np.linspace(start, end, 17) if varying else (start, end)):
+        t = (x-start)/(end-start)
+        profile = aft_profile*(1-t)+fore_profile*t
+        rings.append(np.column_stack((np.full(len(profile), x), profile)))
+    v, f = mu.closed_loft(rings, center_fan=varying)
+    return v, f
+
+
 def add_tanks(components, specs, vertices, faces):
     if not specs:
         return
@@ -53,13 +64,7 @@ def add_tanks(components, specs, vertices, faces):
             if side == 'S':
                 v, f = port_vertices*[1, -1, 1], port_faces[:, ::-1]
             else:
-                varying = not np.array_equal(aft_profile, fore_profile)
-                rings = []
-                for x in (np.linspace(start, end, 17) if varying else (start, end)):
-                    t = (x-start)/(end-start)
-                    profile = aft_profile*(1-t)+fore_profile*t
-                    rings.append(np.column_stack((np.full(len(profile), x), profile)))
-                v, f = mu.closed_loft(rings, center_fan=varying)
+                v, f = tank_mesh(start, end, aft_profile, fore_profile)
                 port_vertices, port_faces = v, f
             components.append(dict(id=ident, name=spec['name']+{'P':'（左）','S':'（右）','':''}[side],
                                    category='tank', purpose=purpose, color=TANK_COLORS[purpose],

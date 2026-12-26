@@ -37,12 +37,14 @@ class MeshSlicer:
                 if abs(da) < tol:
                     hits.add(tuple(np.round(a[1:], 8)))
                 if da*db < 0 and abs(da) >= tol and abs(db) >= tol:
+                    # 相邻三角面共边方向相反，统一从较小 X 插值，避免舍入后断点。
+                    if da > db:
+                        a, b, da, db = b, a, db, da
                     p = a[1:]+(b[1:]-a[1:])*(-da)/(db-da)
                     hits.add(tuple(np.round(p, 8)))
             if len(hits) == 2:
                 a, b = sorted(hits)
-                if np.linalg.norm(np.array(a)-b) > tol:
-                    edges.add((a, b))
+                edges.add((a, b))
             elif len(hits) > 2:
                 raise ValueError(f'X={x}切片出现超过两个不共面交点。')
         if not edges:

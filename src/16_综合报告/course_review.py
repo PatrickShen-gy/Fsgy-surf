@@ -112,6 +112,8 @@ def course_review(ctx, freeboard, out):
                       f'分油种最小舱容余量 {spare:.2f} t，现配载需补油 {shortage:.2f} t')
             fixed('满载续航',fuel['meets_target'] if fuel else None,
                   f"{fuel['available_range_nm']:,.1f} 海里，要求 {fuel['target_distance_nm']:,.0f} 海里" if fuel else '缺少航程计算')
+    if out is None:
+        return records, checks
     write_csv(out/'工况逐项校核.csv',records)
     write_csv(out/'课程综合校核.csv',matrix)
     if checks:

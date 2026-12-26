@@ -14,11 +14,11 @@ def overview(data, review=''):
                      f'<strong>{title}</strong><span>{escape(text)}</span><b>{stage:02d} →</b></a>')
 
     if design := data.get(2):
-        from principal_design import MODES, NAMES
+        from principal_design import MODES, scheme_name
         chosen = design.get('chosen')
         if chosen:
             code = chosen['code']
-            text = f"{MODES[design['mode']]}采用 {code} 案（{NAMES[code]}）"
+            text = f"{MODES[design['mode']]}采用 {code} 案（{scheme_name(code)}）"
             recommended = next((r for r in design['rows'] if r['code']==design.get('recommended')), None)
             if recommended and code != recommended['code']:
                 text += f"，自动推荐 {recommended['code']} 案"

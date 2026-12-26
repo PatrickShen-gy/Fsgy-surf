@@ -16,11 +16,63 @@
 
 ### 02 主尺度确定与方案比较
 
-`design.sizing.mode` 可取 `manual`（默认）、`semi`、`auto`。后两者使用 `design.target_deadweight_t` 和 `sizing.reference` 的母型结构吃水排水量、钢料、舾装、机电重量（t）及水密度（t/m³）。采用方案更新本次运行的主尺度、空船重量及造价钢料量，保留原始配置。手动方案按下述输入执行。
+设置 `design.sizing.mode`。默认 `manual` 直接使用输入值。其余方式均需目标载重量 `design.target_deadweight_t`（t）和 `design.sizing.reference` 中的母型排水量、钢料、舾装、机电重量（t）及水密度（t/m³）。
 
-`condition` 可取 `summer`、`design`、`scantling`。夏季条件先检查结构吃水下的载重能力，再按目标排水量反算吃水。后两种条件按对应吃水的排水量迭代。A 同比缩放，B 调整长宽，C 调长，D 调宽。比较五项主尺度相对母型的变化绝对值之和，按 0.1 个百分点取整后，依次优先选造价低、阻力小、净舱容大的可行方案。E 从 `target_dimensions` 读取 `locked` 中列出的锁定项。M 使用手动输入。
+- `approx` 通过 `design.sizing.method` 选择 A 相似缩放、B 长宽同步调整、C 仅调船长或 D 仅调型宽。保持母型方形系数初估，按排水体积比的立方根、平方根或一次方划分尺度变化，再按重量和实际网格修正。
+- `semi` 从 `target_dimensions` 读取 `locked` 列出的锁定项，采用 E 案。A～D 作为对照，按尺度改动、造价、阻力和舱容排序。
+- `auto` 使用下述 `design.sizing.search` 搜索，不再限于原 A～D 四案。采用方案更新本次运行的尺度、空船重量及造价钢料量，保留输入文件。
+
+```json
+{
+  "objective": "balanced",
+  "levels": 3,
+  "budget": 16,
+  "min_freeboard_mm": 50,
+  "max_power_kw": 8000,
+  "ranges": {
+    "lbp_m": [165, 176],
+    "beam_m": [28, 29],
+    "depth_m": [14.4, 14.8],
+    "design_draft_m": [9.83, 9.83],
+    "scantling_draft_m": [10.27, 10.27]
+  }
+}
+```
+
+范围和附加限制均可省略。默认以母型主尺度乘初估尺度比为中心，LBP、B、D、T、Ts 分别取 ±3%、±2%、±2.5%、±2%、±2%。总长保留母型艏艉伸出总量。各轴按 `levels` 取 3、5 或 7 点。固定吃水条件下若船长可变，则迭代船长求解载重量并检查上下限。
+
+`budget` 为网格复算上限（1～200），默认 16。搜索补入母型基准和母型改型点，按载重差、空船重量、宽长比和尺度改动交替选择复算点，约四分之一预算留给局部半步长细化。相同尺度组合只复算一次。第 02 阶段的 `search.csv` 记录扫描初值和首项淘汰原因，`comparison.csv` 记录复算结果，`iterations.csv` 记录载重修正过程。
+
+推荐偏好 `objective` 支持 `balanced`、`cost`、`power`、`fuel` 和 `parent`。先按已配置的校核筛选，再按可用指标求非支配方案。综合均衡对造价、设计航速制动功率及尺度改动量分别做极差归一化，取距各项最小值组合最近的方案。缺少机桨或造价数据时，综合均衡仅采用可计算的指标。日油耗优先以主机日油耗替换功率指标，计算式为制动功率（kW）乘对应负荷比油耗（g/kWh）及 24 h，再除以 10⁶，单位 t/d。
+
+`condition` 可取 `summer`、`design`、`scantling`。夏季条件先核对结构吃水载重，再反算夏季吃水。另两种条件按指定吃水迭代。启用 `centimetre_design` 时夏季条件下自由尺度按厘米选取，显式锁定值保留输入精度，拟定夏季吃水向上取整到厘米。
+
+`compartments.bulkhead_stations` 按从艉向艏的顺序给出横舱壁中心站号。AP 为 0，FP 为 20，允许分数站。修改时按实际垂线间长换算坐标，并核对相邻油舱、隔板厚度及货舱载荷。第 03 步输出 `theoretical_stations.csv` 和 `bulkhead_stations.csv`。空船分项用 `span_space` 跟随舱段，用 `bulkhead_index` 跟随舱壁。
 
 `layout_reference_m` 为原布置的垂线间长、型宽和型深（m），用于调整液舱、设备和载荷位置。所需散货舱容为目标载重量扣除 `noncargo_t` 后乘以 `stowage_m3_t`。第 02 阶段按已配置项目初筛，具体装载方案由后续阶段复核。
+
+### 整船复核与计算效率
+
+以下字段位于 `design.sizing.search`。只执行输入、主尺度和报告任务时仅初筛。完整计算包含 `criteria` 时默认复核。显式设置复核数或整船约束也会在后续计算前触发复核。复核需要完整配载、干舷、稳性衡准、货舱包络及推进输入。
+
+| 字段 | 含义 |
+|---|---|
+| `review_count` | 候选数上限，默认 3，可取 1～5。无整船约束时可填 0 关闭 |
+| `workers` | 同时运行的候选进程数，默认 2，可取 1～5 |
+| `min_draft_margin_mm` | 全部工况的结构吃水最小余量，单位 mm，默认 0 |
+| `max_sf_t`、`max_bm_tm` | 静水剪力、弯矩绝对峰值上限，单位 t、t·m，分别选填 |
+
+第 02 阶段的 `review.csv` 列出各方案的最小修正 GM、吃水余量、续航余量、剪力与弯矩峰值及未通过原因。候选先按非支配关系和偏好排序。复核通过者按原偏好取最小值，同值时取结构吃水余量大者。EEDI 仅计算比较。候选文件存入 `cache/candidates`，同一尺度的有效阶段可复用。入选方案的浮态、稳性、纵强度和货舱载荷文件经计算参数与文件摘要核对后复用。
+
+### 空船重量分组
+
+非手动模式可在 `design.sizing.weight_groups` 填写对象。以下编号仅演示分组格式，按实际重量清单确定归属。
+
+```json
+{"machinery":["LW_ER1","LW_ER2"],"outfit":["LW_PIPE","LW_SUPER"]}
+```
+
+程序按全局 `loading.lightweight_components` 的编号匹配机电和舾装，其余分段作为钢料。每组按原质量比例分摊本轮估算组重，三组质量之和为迭代空船质量。纵、横、垂向重心分别按 `layout_reference_m` 中的长、宽、深比例换算，再以质量一阶矩求合重心。第 07 阶段按实际舱界、舱壁重定位并输出 `lightship_groups.csv`。工况单独指定的空船重量或分段优先。
 
 ### 手动参数
 
@@ -68,9 +120,10 @@
 
 - `environment.water_density_t_m3` 默认 1.025。
 - `environment.hydro_shell_thickness_mm` 默认取 0，按型线包络计算。非零时，排水量按 `ρ × (VOLM + t × WSA)` 作一阶修正，其中 `t` 为换算成 m 的外板厚度，浮心仍按型线包络计算。钢结构板厚由 `mesh.shell_thickness_mm` 指定。
+- `mesh.loft_method` 取 `adaptive` 时启用双向加密。移站、收敛及出图精度参数见[网格与型线使用说明](mesh_lines.md)。
 - `mesh.loft_method` 默认为 `pchip`，沿船长做保形三次插值。`linear` 使用线性放样，供对照复算。
 - `mesh.loft_method: "surface"` 从配套母型 DXF 建立可重新取样的主体和基础艏部曲面，需使用 `mesh.bow_closure: "nominal"`。在算例 JSON 的 `mesh` 中填写 `loft_method` 即可切换。
-- 分片曲面的插值点、艏部参考线和母型尺度存入 `02_主尺度确定与方案比较/hull_surface.json`，可用 `hull_surface.load_patches` 恢复母型基础插值曲面。主体曲面用纵坐标和半剖参数 `v` 求值，基础艏部采用从接合站到艏缘的参数 `u` 和半剖参数 `v`，两个参数范围均为 0 至 1。启用球鼻艏后，用 `02_主尺度确定与方案比较/bulbous_bow.json` 查询乘积曲面，以最终网格进行出图和计算。
+- 分片曲面的插值点、艏部参考线和母型尺度存入 `03_母型计算几何重建/hull_surface.json`，可用 `hull_surface.load_patches` 恢复母型基础插值曲面。主体曲面用纵坐标和半剖参数 `v` 求值，基础艏部采用从接合站到艏缘的参数 `u` 和半剖参数 `v`，两个参数范围均为 0 至 1。启用球鼻艏后，用 `03_母型计算几何重建/bulbous_bow.json` 查询乘积曲面，以最终网格进行出图和计算。
 - `mesh.samples` 为半剖采样数，`mesh.subdivisions` 为每两个输入站之间的基础纵向细分数。保形放样根据 `mesh.chord_tolerance_mm` 对纵向曲线的弦差较大处加密，默认 12 mm，半剖和艏部仍按各自的采样数离散。
 - `mesh.bow_closure` 取 `nominal` 时，保形放样使用配套母型 DXF 的艏轮廓和水线。关闭球鼻艏参数化且使用 `pchip` 时，可在参考线不适用时按总长补全。取 `station` 时封闭在末站。艏楼作为图纸的参考边线，主体外壳网格长度可小于名义总长。
 - `mesh.bulbous_bow` 控制球鼻艏参数化。采用 `pchip` 或 `surface` 且艏部封闭方式为 `nominal` 时默认开启。开启时需要配套母型艏部参考线、至少六条有效的球鼻艏水线和位于最前货舱艏端之前的接合站。
@@ -89,7 +142,7 @@
 
 取 $\lambda_L=LBP_1/LBP_0$、$\lambda_B=B_1/B_0$、$\lambda_T=T_1/T_0$，其中 $T$ 为设计吃水。程序显式换算 $\alpha_i'=\alpha_i/\lambda_B^i$、$\beta_j'=\lambda_L\beta_j/\lambda_T^j$，采用 $h'_c=\lambda_T h_c$，并加回目标船 FP 和中心高度，得到新船网格坐标。
 
-`02_主尺度确定与方案比较/bulbous_bow.json` 中的 `mother` 和 `target` 分别给出母型与新船的系数、中心和范围。乘积曲面在 `core_height_range_m` 内且有符号横向距离的绝对值不超过对应半宽上限的 75% 时直接生成网格顶点。半宽上限由离散水线高度间线性插值得到。外围过渡带将该曲面接回基础艏部网格。`training` 和 `validation` 分别记录训练与留点的纵向误差，`validation.core` 给出直接求值区域的留点误差。
+`03_母型计算几何重建/bulbous_bow.json` 中的 `mother` 和 `target` 分别给出母型与新船的系数、中心和范围。乘积曲面在 `core_height_range_m` 内且有符号横向距离的绝对值不超过对应半宽上限的 75% 时直接生成网格顶点。半宽上限由离散水线高度间线性插值得到。外围过渡带将该曲面接回基础艏部网格。`training` 和 `validation` 分别记录训练与留点的纵向误差，`validation.core` 给出直接求值区域的留点误差。
 
 ## 13 设计图纸
 
@@ -206,7 +259,7 @@ C 组在 [loading.json](../cases/34000dwt/loading.json) 中预先定义五舱满
 
 启用 `design_assessment` 自动执行所需的机桨匹配与续航任务。EEDI 按常规单机机械推进散货船第三阶段计算。
 
-- `design_assessment.eedi.summer_draft_m` 指定夏季载重线吃水。34 000 t 算例留空，由程序按目标载重量、空船重量和 1.025 t/m³ 海水密度反算课程拟定吃水。程序使用同一平浮状态计算容量和 75% SMCR 下的参考航速。
+- `design_assessment.eedi.summer_draft_m` 指定夏季载重线吃水。34 000 t 算例留空，程序按目标载重量、空船重量和 1.025 t/m³ 海水密度反算平浮吃水，再向上取至厘米，按选定水线重新积分求夏季载重量。程序使用同一平浮状态计算容量和 75% SMCR 下的参考航速。
 - `main_fuel` 和 `auxiliary_fuel` 取 `HFO`、`LFO` 或 `MDO`，与比油耗数据的燃料口径对应。`main_sfoc_g_kWh` 和 `auxiliary_sfoc_g_kWh` 可分别填写按 ISO 参考条件修正后的主机 75% MCR、辅机 50% MCR 比油耗，来源写入对应的 `main_sfoc_basis` 和 `auxiliary_sfoc_basis`。留空时沿用第 14 步主机曲线和辅机估算数据。
 - `apply_csr_correction` 默认关闭。具备 CSR 船级符号和相应重量依据时可启用 `fᵢ` 修正。轻质散货船的货舱容积修正 `f꜀` 按载重量与货舱总容积之比计算。
 - `design_assessment.cost` 设置价格年份、预算范围、钢料重量、不可预见费率和逐项人民币单价。分项工程量可填写数值和单位，也可用 `quantity_ref` 引用 `steel_mass_t`、`engine_smcr_kW`、`hatch_count` 或 `crane_count`。34 000 t 算例采用课程 R2 钢料估算和预算单价，主发电机及应急发电机数量按指导书填写。

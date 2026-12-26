@@ -25,6 +25,8 @@ PROJECT = WEB.parents[1]
 sys.path.insert(0, str(PROJECT / 'src'))
 from fsgy_surf import STAGE_DIRS
 
+BASIC_REPORT = Path("results", STAGE_DIRS[16], "report_01_06.html")
+
 CASES = PROJECT / 'cases'
 RUNS = PROJECT / 'web-runs'
 STATIC_FILES = {
@@ -176,7 +178,7 @@ def intact_results(directory, payload):
         stages = result_stages(directory)
         if not stages or not stages <= set(range(1, 17)):
             return False
-        if set(range(1, 7)) <= stages and not (directory / 'results' / 'report_01_06.html').is_file():
+        if set(range(1, 7)) <= stages and not (directory / BASIC_REPORT).is_file():
             return False
         for stage in stages:
             manifest = read_json(directory / 'cache' / f'{stage:02d}' / 'stage.json')
@@ -198,7 +200,7 @@ def legacy_status(directory, log):
     except (OSError, ValueError, TypeError, KeyError):
         stages = set()
     if set(range(1, 7)) <= stages:
-        if last.startswith('01-06 report: ') and (directory / 'results' / 'report_01_06.html').is_file():
+        if last.startswith('01-06 report: ') and (directory / BASIC_REPORT).is_file():
             return 'succeeded', None
     elif stages and last.startswith('Results: '):
         return 'succeeded', None
@@ -256,14 +258,23 @@ class Run:
             log = ''.join(self.log)
 
         files = [(Path('case.json'), '本次运行配置')]
-        if status not in ('running','failed','error'):
+        if status not in ('running','error'):
             files.extend([
-                (Path('results', STAGE_DIRS[16], 'report.html'), '综合计算报告'),
                 (Path('results', STAGE_DIRS[2], 'principal_design.html'), '主尺度确定与方案比较'),
+                (Path('results', STAGE_DIRS[2], 'principal_design.json'), '主尺度方案数据'),
                 (Path('results', STAGE_DIRS[2], 'comparison.csv'), '主尺度方案表'),
+                (Path('results', STAGE_DIRS[2], 'search.csv'), '全部主尺度扫描点'),
+                (Path('results', STAGE_DIRS[2], 'review.csv'), '候选方案整船复核'),
                 (Path('results', STAGE_DIRS[2], 'iterations.csv'), '主尺度迭代记录'),
+            ])
+        if status not in ('running','failed','error'):
+            files.insert(1, (Path('results', STAGE_DIRS[16], 'report.html'), '综合计算报告'))
+            files.extend([
                 (Path('results', STAGE_DIRS[16], 'technical_specification.html'), '技术规格书'),
-                (Path('results/report_01_06.html'), '01–06 计算报告'),
+                (BASIC_REPORT, '01–06 计算报告'),
+                (Path('results', STAGE_DIRS[3], 'section_area_curve.csv'), '横剖面面积曲线'),
+                (Path('results', STAGE_DIRS[3], 'mesh_convergence.csv'), '网格收敛分析'),
+                (Path('results', STAGE_DIRS[7], 'lightship_groups.csv'), '空船分组重量与重心'),
                 (Path('results', STAGE_DIRS[5], 'principal_particulars.csv'), '主尺度与载重量核对'),
                 (Path('results', STAGE_DIRS[10], 'intact_stability.html'), '完整稳性'),
                 (Path('results', STAGE_DIRS[14], 'performance.html'), '机桨匹配与续航'),

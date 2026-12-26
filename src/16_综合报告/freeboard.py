@@ -11,7 +11,7 @@ def freeboard_report(ctx, settings, out, review=None):
     dims = ctx.data[3]['dimensions']
     hydro = ctx.data[5]
     balance = hydro['principal_particulars']['deadweight_balance']
-    draft = balance['draft_m']
+    draft = balance['summer_draft_m']
     if draft is None:
         return '<p>目标载重无可用平浮吃水，无法校核夏季干舷。</p>'
     result = freeboard_values(dims, draft, settings, ctx.hydro(), ctx.geometry(),
@@ -36,7 +36,7 @@ def freeboard_report(ctx, settings, out, review=None):
     if limits:
         write_csv(out/'draft_checks.csv',limits)
     return ('<h3>夏季干舷及装载吃水初算</h3><p>'+escape(settings['basis'])+
-            ' 按载重线公约第 28～39 条计算。设计吃水用于机桨匹配，拟定夏季吃水对应目标载重量。</p>'
+            ' 按载重线公约第 28～39 条计算。设计吃水用于机桨匹配，拟定夏季吃水按目标载重平浮吃水选取。</p>'
             +table([inputs])+table([corrections])+table(checks)
             +('<p>拟定夏季线余量按载重线船长中点较深舷计算，结构吃水余量取艏艉较小值。'
               '干舷裕量用于检查载重线选取，不能直接用于增加装货量。</p>'+table(limits) if limits else ''))

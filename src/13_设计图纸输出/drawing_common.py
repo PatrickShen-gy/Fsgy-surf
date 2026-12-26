@@ -156,6 +156,8 @@ class Sheet:
 
     def curve_layer(self, name, base):
         color, weight = self.layers[base]
+        # 三视图各用一组线色，保留图层名称和 CAD 线宽。
+        color = {'STATIONS':'#8dc7ff', 'WATERLINES':'#50ddcf', 'BUTTOCKS':'#ffbc71'}.get(base, color)
         self.doc.layers.new(name, dxfattribs={'true_color': int(color[1:], 16), 'lineweight': weight})
         self.layers[name] = (color, weight)
         return name
@@ -239,9 +241,10 @@ class Sheet:
         self.doc.set_modelspace_vport(height=(high[1]-low[1])*1000, center=center*1000)
         self.doc.saveas(stem.with_suffix('.dxf'))
         width, height = high-low
-        content = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{low[0]} {-high[1]} {width} {height}">',
+        content = [f'<svg xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round" shape-rendering="geometricPrecision" viewBox="{low[0]} {-high[1]} {width} {height}">',
                    f'<rect x="{low[0]}" y="{-high[1]}" width="{width}" height="{height}" fill="#10141c"/>']
         # 表格数字和重复站号共用字形定义，避免轮廓文字重复膨胀SVG。
+        content.append('<style>@media print{rect{fill:white}polyline{stroke:#152736}use{fill:#152736}}</style>')
         labels={}
         content.append('<defs>')
         for item in self.items:
@@ -262,14 +265,14 @@ class Sheet:
                 color, weight = self.layers[layer]
                 coords = np.vstack([coords, coords[0]]) if closed else coords
                 vertices = ' '.join(f'{x:.6f},{-y:.6f}' for x, y in coords)
-                stroke = self.height * (.10 if weight < 18 else .15 if weight < 35 else .22)
-                content.append(f'<polyline points="{vertices}" fill="none" stroke="{color}" stroke-width="{stroke:.5f}"/>')
+                stroke = self.height * (.065 if weight < 15 else .105 if weight < 25 else .145 if weight < 35 else .2)
+                content.append(f'<polyline data-layer="{html.escape(layer)}" points="{vertices}" fill="none" stroke="{color}" stroke-width="{stroke:.5f}"/>')
             else:
                 _, at, value, size, centered, rotation, layer = item
                 ident=labels[(value,size,centered)]
-                content.append(f'<use href="#{ident}" transform="translate({at[0]} {-at[1]}) rotate({-rotation})" '
+                content.append(f'<use data-layer="{html.escape(layer)}" href="#{ident}" transform="translate({at[0]} {-at[1]}) rotate({-rotation})" '
                                f'fill="{self.layers[layer][0]}"><title>{html.escape(value)}</title></use>')
-        content.append('</svg>')
+        content.extend((SVG_CONTROLS, '</svg>'))
         stem.with_suffix('.svg').write_text('\n'.join(content), encoding='utf-8')
 
 
@@ -368,3 +371,54 @@ def model_cut(sheet,slice_class,ctx,axis,coordinate,offset,h):
 
 
 
+
+
+# 单独打开 SVG 或在报告的图纸窗口中浏览时启用，作为静态图片使用时仍按原比例显示。
+SVG_CONTROLS = """<script><![CDATA[
+const svg = document.documentElement;
+const box = svg.viewBox.baseVal;
+const initial = svg.getAttribute('viewBox');
+const width = box.width;
+svg.style.touchAction = 'none';
+svg.style.cursor = 'grab';
+function zoom(factor, x = box.x+box.width/2, y = box.y+box.height/2) {
+  const k = Math.max(width/80, Math.min(width, box.width*factor))/box.width;
+  box.x += (x-box.x)*(1-k);
+  box.y += (y-box.y)*(1-k);
+  box.width *= k;
+  box.height *= k;
+}
+function reset() { svg.setAttribute('viewBox', initial); }
+const point = e => new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+svg.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const p = point(e);
+  zoom(Math.exp(e.deltaY*.0015),p.x,p.y);
+},{passive:false});
+let start;
+svg.onpointerdown = e=>{
+  svg.setPointerCapture(e.pointerId);
+  start = point(e);
+  svg.style.cursor = 'grabbing';
+};
+svg.onpointermove = e=>{
+  if (!start) return;
+  const p = point(e);
+  box.x += start.x-p.x;
+  box.y += start.y-p.y;
+};
+svg.onlostpointercapture = ()=>{start=null;svg.style.cursor='grab'};
+svg.ondblclick = reset;
+window.addEventListener('message', e=>{
+  if (e.source!==parent) return;
+  const command = e.data?.drawing;
+  if (command==='reset') reset();
+  if (command==='in') zoom(.67);
+  if (command==='out') zoom(1.5);
+  if (['GRID','ST_','WL_','BT_','TEXT','DIMENSIONS'].includes(command)){
+    for (const node of svg.querySelectorAll('[data-layer^="'+command+'"]')){
+      node.style.display = e.data.visible ? '' : 'none';
+    }
+  }
+});
+]]></script>"""

@@ -13,6 +13,7 @@
     "method": "affine",
     "sizing": {
       "mode": "semi",
+      "centimetre_design": true,
       "condition": "summer",
       "locked": ["beam_m", "depth_m", "design_draft_m", "scantling_draft_m"],
       "reference": {"displacement_t":43517.7,"steel_t":6159,"outfit_t":1536,"machinery_t":955,"density_t_m3":1.025},
@@ -65,6 +66,7 @@
     ]
   },
   "compartments": {
+    "bulkhead_stations": [0.86, 3.00, 6.26, 9.61, 13.00, 16.30, 19.18],
     "double_bottom_tunnel_width_m": 1.2,
     "side_ballast_tops_m": {"HOLD_4": 10.6, "HOLD_5": 10.6},
     "net_volume_ratios": {"cargo": 0.998, "ballast_water": 0.98, "fuel_oil": 0.98, "diesel_oil": 0.98, "fresh_water": 0.98, "lubricating_oil": 0.98, "service_liquid": 0.98},

@@ -5,16 +5,22 @@ import numpy as np
 THICKNESS = 0.012
 
 def validate(vertices, faces, *, min_area2=1e-10):
-    from collections import Counter
-    edges = Counter(tuple(sorted((int(a), int(b)))) for f in faces for a, b in zip(f, np.roll(f, -1)))
+    if not np.isfinite(vertices).all():
+        raise ValueError('网格存在非有限坐标。')
+    # 边的两个顶点编号打包为一个整数，同一无向边必须恰好正反各出现一次。
+    a = faces.ravel().astype(np.int64)
+    b = np.roll(faces, -1, axis=1).ravel()
+    key = np.minimum(a, b)*len(vertices)+np.maximum(a, b)
+    order = np.argsort(key)
+    edges = key[order]
+    if len(edges)%2 or np.any(edges[::2] != edges[1::2]) or np.any(edges[1:-1:2] == edges[2::2]):
+        raise ValueError('网格存在未封闭边或非流形边。')
+    directions = (a < b)[order]
+    if np.any(directions[::2] == directions[1::2]):
+        raise ValueError('相邻面方向不一致。')
     normals = np.cross(vertices[faces[:, 1]]-vertices[faces[:, 0]], vertices[faces[:, 2]]-vertices[faces[:, 0]])
-    if not np.isfinite(vertices).all() or any(count != 2 for count in edges.values()):
-        raise ValueError('网格存在非有限坐标或未封闭边。')
     if np.any(np.linalg.norm(normals, axis=1) < min_area2):
         raise ValueError('网格存在退化三角形。')
-    directed = Counter((int(a), int(b)) for f in faces for a, b in zip(f, np.roll(f, -1)))
-    if any(directed[(a, b)] != directed[(b, a)] for a, b in edges):
-        raise ValueError('相邻面方向不一致。')
     return dict(vertices=len(vertices), triangles=len(faces), closed_edges=True,
                 bounds_m=[vertices.min(axis=0).tolist(), vertices.max(axis=0).tolist()],
                 signed_volume_m3=float(np.einsum('ij,ij->i', vertices[faces[:, 0]], np.cross(vertices[faces[:, 1]], vertices[faces[:, 2]])).sum()/6))

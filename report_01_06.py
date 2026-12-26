@@ -11,7 +11,7 @@ from basic_report import generate_report
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('case', type=Path, help='算例目录或 JSON 配置路径')
-    parser.add_argument('--output', type=Path, help='HTML 输出路径，默认写入算例结果目录')
+    parser.add_argument('--output', type=Path, help='HTML 输出路径，默认写入结果目录下的 16_综合报告')
     args = parser.parse_args()
     try:
         path = generate_report(args.case, args.output)

@@ -2,7 +2,7 @@
 import numpy as np
 from shapely.geometry import LineString, box
 from fsgy_surf.io.files import write_csv
-from fsgy_surf.config.design import longitudinal_x
+from fsgy_surf.config.design import longitudinal_x, shape_source
 from drawing_common import (Sheet, draw_upperwork_sections, draw_upperwork_views, heading,
                             hull_deck, line_parts, upperwork_parts)
 from template_common import points_of, style_sheet, drawing_title, leader
@@ -16,7 +16,8 @@ def half_width(section, z):
 
 def station_names(ctx, stations):
     source = ctx.data[1]['hull_offsets']['stations']
-    known = {round(float(longitudinal_x(s['x_m'],ctx.data[1]['dimensions'],ctx.data[3]['dimensions'])),7):s['station']
+    mapping = shape_source(ctx.data[1]['dimensions'], ctx.data[3]['longitudinal_mapping'].get('shape', {}))
+    known = {round(float(longitudinal_x(s['x_m'],mapping,ctx.data[3]['dimensions'])),7):s['station']
              for s in source}
     lbp = ctx.data[3]['dimensions']['lbp_m']
     return [known.get(round(float(x), 7), f'{20*x/lbp:g}') for x in stations]
@@ -25,6 +26,7 @@ def station_names(ctx, stations):
 def raised_edges(ctx, built=()):
     """型值表中已给出的艏艉楼和舷墙边线，仅作母型缩放参考。"""
     scale=np.asarray(ctx.data[3]['scale_xyz'])
+    mapping = shape_source(ctx.data[1]['dimensions'], ctx.data[3]['longitudinal_mapping'].get('shape', {}))
     result=[]
     for key,ident,label,layer in [('poop','POOP_DECK','艉楼甲板边线','REF_3'),
                                    ('forecastle','FORECASTLE','艏楼甲板边线','REF_3'),
@@ -37,7 +39,7 @@ def raised_edges(ctx, built=()):
             z=row['cells'][key+'_height']['values_m']
             if y and z:
                 point=np.array([row['x_m'],y[0],z[0]])*scale
-                point[0]=longitudinal_x(row['x_m'],ctx.data[1]['dimensions'],ctx.data[3]['dimensions'])
+                point[0]=longitudinal_x(row['x_m'],mapping,ctx.data[3]['dimensions'])
                 points.append(point)
             elif points:
                 if len(points)>1:result.append((label,np.array(points),layer))
@@ -85,7 +87,7 @@ def offsets_table(sheet, ctx, template, body, stations, names, scale):
     write_csv(ctx.output(13)/'offsets.csv', output)
 
 
-def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttocks):
+def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttocks, deck=None):
     dimensions = ctx.data[3]['dimensions']
     lbp, beam, depth = (dimensions[k] for k in ('lbp_m','beam_m','depth_m'))
     source = template['source_dimensions']
@@ -97,7 +99,7 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
     sheet = sheet_class(h*.65)
     style_sheet(sheet, template)
     body, water, buttock = slicers
-    vertices = ctx.geometry()['outer_vertices']
+    vertices = body.vertices
     xmin, xmax = vertices[:,0].min(), vertices[:,0].max()
     parts = upperwork_parts(ctx)
     edges=raised_edges(ctx, {part['id'] for part in parts})
@@ -165,7 +167,8 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
             leader(sheet,plan+[label_x,label_y],plan+[label_x,beam/2+.65*scale],
                    f'{z*1000:.0f}',small)
     sheet.curves(buttock.section(0).boundary,profile,'HULL')
-    deck = hull_deck(ctx)
+    if deck is None:
+        deck = hull_deck(ctx)
     sheet.polyline(deck[:,[0,2]]+profile,'REF_3')
     sheet.polyline(deck[:,:2]+plan,'REF_3')
     draw_upperwork_views(sheet, parts, profile, plan, half=True)
@@ -205,7 +208,7 @@ def draw_lines(sheet_class, ctx, template, slicers, stations, waterlines, buttoc
         row_y = y-(i+1)*2.4*scale
         sheet.text(label,(x,row_y),h*.9)
         sheet.text(f'{dimensions[key]*1000:.0f}',(x+17*scale,row_y),h*.9)
-    summer = ctx.principal_particulars.get('deadweight_balance', {}).get('draft_m')
+    summer = ctx.principal_particulars.get('deadweight_balance', {}).get('summer_draft_m')
     if summer is not None:
         sheet.text('拟定夏季吃水',(x,row_y-2.4*scale),h*.9)
         sheet.text(f'{summer*1000:.0f}',(x+17*scale,row_y-2.4*scale),h*.9)
@@ -275,12 +278,73 @@ def lines_plan(out, name, dimensions, slicers, stations, waterlines, buttocks, b
     sheet.save(out/'lines_plan')
 
 
+def precision_slicers(ctx, tolerance):
+    """按出图弦差重新离散同源曲面，保留计算网格和原始舱界。"""
+    from types import SimpleNamespace
+    from cad_reconstruction import prepare_hull, map_hull
+    from drawing_common import slicing_axes
+    from mesh_utils import validate
+    from mesh_study import frozen_mesh
+    options = frozen_mesh(ctx.config['mesh'], ctx.data[3]['longitudinal_mapping'].get('shape', {}))
+    if options['loft_method'] == 'linear':
+        raise ValueError('型线细化需使用保形插值或分片曲面，线性放样请将出图弦差设为 0。')
+    if options['loft_method'] == 'surface':
+        options['loft_method'] = 'adaptive'
+    # 半站距与双倍横剖采样提供初始细化，曲面模式继续按弦差加密。
+    options['samples'] = 2*options['samples']-1
+    options['subdivisions'] *= 2
+    options['chord_tolerance_mm'] = min(tolerance, options['chord_tolerance_mm'])
+    dims = ctx.data[3]['dimensions']
+    config = dict(ctx.config, mesh=options)
+    base = prepare_hull(SimpleNamespace(config=config, data=ctx.data), dims)
+    vertices, deck, _, _ = map_hull(base, dims)
+    validate(vertices, base.hydro_faces)
+    return slicing_axes(vertices, base.hydro_faces), deck
+
+
+def intersection_checks(slicers, stations, waterlines, buttocks):
+    """从一幅视图取交点，复核其在另一幅视图中至对应截线的距离。"""
+    from shapely.geometry import Point
+    body, water, buttock = slicers
+    rows = []
+    def compare(pair, source, target, line, xyz, project):
+        for p in points_of(source.boundary.intersection(line)):
+            x, y, z = xyz(*p)
+            gap = Point(project(x, y, z)).distance(target.boundary)
+            rows.append(dict(pair=pair, x_m=x, y_m=y, z_m=z, gap_mm=1000*gap))
+
+    for x in stations:
+        section = body.section(x)
+        low, bottom, high, top = section.bounds
+        for z in waterlines:
+            compare('横剖与水线', section, water.section(z), LineString([(low-1,z),(high+1,z)]),
+                    lambda y,h: (x,y,h), lambda x,y,z: (x,y))
+        for y in buttocks:
+            compare('横剖与纵剖', section, buttock.section(y), LineString([(y,bottom-1),(y,top+1)]),
+                    lambda w,z: (x,w,z), lambda x,y,z: (x,z))
+    for y in buttocks:
+        section = buttock.section(y)
+        low, _, high, _ = section.bounds
+        for z in waterlines:
+            compare('纵剖与水线', section, water.section(z), LineString([(low-1,z),(high+1,z)]),
+                    lambda a,h: (a,y,h), lambda x,y,z: (x,y))
+    return rows
+
+
 def run(ctx, drawing):
     dimensions = ctx.data[3]['dimensions']
     stations, waterlines, buttocks = (drawing[key] for key in ('stations', 'waterlines', 'buttocks'))
     out = ctx.output(13)
+    tolerance = ctx.config.get('drawings', {}).get('line_tolerance_mm', 0.)
+    drawing = drawing.copy()
+    deck = None
+    if tolerance:
+        drawing['slicers'], deck = precision_slicers(ctx, tolerance)
+    checks = intersection_checks(drawing['slicers'], stations, waterlines, buttocks)
+    if checks:
+        write_csv(out/'line_intersections.csv', checks)
     if drawing['template']:
-        draw_lines(Sheet, ctx, drawing['template'], drawing['slicers'], stations, waterlines, buttocks)
+        draw_lines(Sheet, ctx, drawing['template'], drawing['slicers'], stations, waterlines, buttocks, deck)
     else:
         lines_plan(out, drawing['name'], dimensions, drawing['slicers'], stations, waterlines,
                    buttocks, drawing['bounds'], drawing['height'], upperwork_parts(ctx))
@@ -293,5 +357,8 @@ def run(ctx, drawing):
             rows.extend(dict(station_id=i, x_m=x, loop_id=loop_id, point_id=j, y_m=y, z_m=z)
                         for j, (y, z) in enumerate(points))
     write_csv(out/'section_points.csv', rows)
-    return dict(offsets_file=str(out/'offsets.csv') if drawing['template'] else None,
+    return dict(intersections_file=str(out/'line_intersections.csv') if checks else None,
+                intersection_count=len(checks), max_gap_mm=max((row['gap_mm'] for row in checks), default=None),
+                line_tolerance_mm=tolerance, line_faces=len(drawing['slicers'][0].faces),
+                offsets_file=str(out/'offsets.csv') if drawing['template'] else None,
                 stations_file=str(out/'stations.csv'), section_points_file=str(out/'section_points.csv'))

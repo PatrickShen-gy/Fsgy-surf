@@ -16,7 +16,7 @@ def write_report(ctx, eedi, cost):
                     '空船重量 / t': eedi['lightship_t'], '载重量 / t': eedi['capacity_dwt_t'],
                     '主机': eedi['main_engine'], '螺旋桨': eedi['propeller'],
                     '75% SMCR / kW': eedi['main_reference_power_kW'], '参考航速 / kn': eedi['vref_kn']}])
-    body += '<h3>EEDI 达到值与限值</h3>'
+    body += '<h3>EEDI 达到值与限值</h3><p class="note">EEDI 仅用于计算和比较，不参与设计校核、方案筛选或寻优排序。</p>'
     body += table([{'设备': row['role'], '燃料': {'HFO':'重燃油（HFO）','MDO':'船用柴油（MDO）','LFO':'轻燃油（LFO）'}.get(row['fuel'],row['fuel']), '功率 / kW': row['power_kW'],
                     '比油耗 / g/kWh': row['sfoc_g_kWh'], '碳转换系数': row['cf'],
                     '排放量 / kg/h': row['co2_g_h']/1000, '比油耗依据': ('主机产品手册，标称工况比油耗。' if row['sfoc_basis'].startswith('Everllence') else '') + row['sfoc_basis']}
@@ -30,7 +30,7 @@ def write_report(ctx, eedi, cost):
                     '达到值 / g CO₂/(t·海里)': eedi['attained_g_t_nm'],
                     '限值 / g CO₂/(t·海里)': eedi['required_g_t_nm'],
                     '限值减达到值 / g CO₂/(t·海里)': eedi['margin_g_t_nm'],
-                    '比较结果': '满足' if eedi['meets_required'] else '超限'}])
+                    '相对限值偏差 / %': eedi['excess_percent']}])
     body += (f'<h3>建造成本概算</h3><p>{escape(str(cost["price_year"]))} 年价格口径。'
              f'{escape(cost["price_basis"])}。{escape(cost["scope"])}</p>')
     body += table([{'类别': row['category'], '分项': row['name'], '工程量': row['quantity'],

@@ -305,6 +305,14 @@ def executable(name, pattern):
     return next((str(p) for p in Path(pattern[0]).glob(pattern[1]) if p.is_file()), None)
 
 
+def copy_drawings(root, out):
+    """按交付编号复制第 13 阶段生成的同版 DXF 和 SVG。"""
+    for i, name in [(3, 'general_arrangement'), (4, 'lines_plan'), (5, 'capacity_plan')]:
+        source = next(root.glob('13*/' + name + '.dxf'))
+        for suffix in ('.dxf', '.svg'):
+            shutil.copyfile(source.with_suffix(suffix), out / f'{i:02d}_{TITLES[i]}{suffix}')
+
+
 def export(root):
     root = Path(root).resolve()
     info = json.loads((root/'run.json').read_text(encoding='utf8'))
@@ -334,10 +342,9 @@ def export(root):
             print(index,[l for l in (work/(stem+'.log')).read_text(encoding='utf8',errors='replace').splitlines()
                          if 'Overfull' in l or 'Missing character' in l][:8])
             shutil.copyfile(work/(stem+'.pdf'),out/f'{index:02d}_{TITLES[index]}.pdf')
-        for i,name in [(3,'general_arrangement'),(4,'lines_plan'),(5,'capacity_plan')]:
-            source = next(root.glob('13*/'+name+'.dxf'))
-            shutil.copyfile(source,out/f'{i:02d}_{TITLES[i]}.dxf')
-            if cad:
+        copy_drawings(root, out)
+        if cad:
+            for i, source in enumerate(sorted(out.glob('*.dxf')), 1):
                 shutil.copyfile(source,work/'drawing.dxf')
                 script = work/'save.scr'
                 script.write_text(f'_.FILEDIA\n0\n_.SAVEAS\n2018\nsheet{i}.dwg\n_.QUIT\n',encoding='ascii')
@@ -346,11 +353,11 @@ def export(root):
                     subprocess.run([cad,'/i',str(work/'drawing.dxf'),'/s',str(script),'/l','en-US'],
                                    cwd=work,timeout=90,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                     if dwg.exists() and dwg.read_bytes()[:6]==b'AC1032':
-                        shutil.copyfile(dwg,out/f'{i:02d}_{TITLES[i]}.dwg')
+                        shutil.copyfile(dwg, source.with_suffix('.dwg'))
                     else:
-                        print(f'{name} 未生成 DWG，已保留 DXF。')
+                        print(f'{source.stem} 未生成 DWG，已保留 DXF 和 SVG。')
                 except (OSError,subprocess.TimeoutExpired) as error:
-                    print(f'AutoCAD 转换失败，已保留 DXF。{error}')
+                    print(f'AutoCAD 转换失败，已保留 DXF 和 SVG。{error}')
         target.mkdir(exist_ok=True)
         for f in out.iterdir():
             shutil.copyfile(f, target/f.name)

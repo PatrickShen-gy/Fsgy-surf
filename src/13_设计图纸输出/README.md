@@ -1,6 +1,6 @@
 # 设计图纸输出
 
-完整交付请运行 `python main.py --case 34000dwt`。出版模块将总布置图、型线图、舱容图的 DXF 复制到 results/交付成果，并调用 AutoCAD 另存为 2018 格式 DWG。典型横剖面保留在第 13 阶段。详见[操作指南](../../docs/userguide.md)。
+完整交付请运行 `python main.py --case 34000dwt`。出版模块将总布置图、型线图、舱容图的 DXF 和 SVG 复制到 results/交付成果，并调用 AutoCAD 另存为 2018 格式 DWG。典型横剖面保留在第 13 阶段。详见[操作指南](../../docs/userguide.md)。
 
 在项目根目录执行以下命令。程序自动准备船体几何和分舱数据。
 

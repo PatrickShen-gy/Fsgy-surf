@@ -141,6 +141,44 @@ def loft_to_stem(rings, bow):
     return vertices, faces, faces[mask]
 
 
+def refine_transom(vertices, faces, plates, ring):
+    """在艉封板内布点，沿甲板边同步分段，外板轮廓保持不变。"""
+    from scipy.spatial import Delaunay
+    from shapely import contains_xy
+    from shapely.geometry import Polygon
+
+    count = len(ring)
+    j = count//2
+    yz = ring[:, 1:]
+    polygon = Polygon(yz)
+    step = 3*np.median(np.linalg.norm(np.diff(yz, axis=0), axis=1))
+    n = max(2, int(np.ceil(np.linalg.norm(yz[j]-yz[j+1])/step)))
+    edge = np.linspace(yz[j], yz[j+1], n+1)[1:-1]
+    y0, z0, y1, z1 = polygon.bounds
+    y, z = np.meshgrid(np.arange(y0+step, y1, step), np.arange(z0+step, z1, step))
+    inside = contains_xy(polygon.buffer(-.55*step), y, z)
+    points = np.vstack([yz, edge, np.column_stack([y[inside], z[inside]])])
+    triangles = Delaunay(points).simplices[:, ::-1]
+    centers = points[triangles].mean(axis=1)
+    triangles = triangles[contains_xy(polygon, *centers.T)]
+    # 凹边界若不能完整保留，继续使用原始约束三角剖分。
+    boundary = np.r_[np.arange(j+1), count+np.arange(n-1), np.arange(j+1, count)]
+    edges = np.sort(np.stack([triangles, np.roll(triangles,-1,axis=1)], axis=-1).reshape(-1,2), axis=1)
+    unique, freq = np.unique(edges, axis=0, return_counts=True)
+    wanted = np.sort(np.column_stack([boundary, np.roll(boundary,-1)]), axis=1)
+    if set(map(tuple, unique[freq == 1])) != set(map(tuple, wanted)):
+        return vertices, faces, plates
+    new = np.arange(len(vertices), len(vertices)+len(points)-count)
+    cap = np.r_[np.arange(count), new][triangles]
+    deck = (faces[:, 0] == j) & (faces[:, 1] == j+1) & (faces[:, 2] >= count)
+    line = np.r_[j, new[:n-1], j+1]
+    fan = np.column_stack([line[:-1], line[1:], np.full(n, faces[deck, 2].item())])
+    vertices = np.vstack([vertices, np.column_stack([np.full(len(new), ring[0,0]), points[count:]])])
+    faces = np.vstack([faces[~deck & np.any(faces >= count, axis=1)], cap, fan])
+    plates = np.vstack([plates[np.any(plates >= count, axis=1)], cap])
+    return vertices, faces, plates
+
+
 def forepeak_mesh(rings, x, vertices, faces):
     """Use the same bow triangles and close the compartment at its aft plane."""
     xs = np.asarray([r[0, 0] for r in rings])
@@ -151,5 +189,9 @@ def forepeak_mesh(rings, x, vertices, faces):
     _, start_faces = mu.closed_loft([ring, b])
     start_faces = start_faces[~np.all(start_faces >= count, axis=1)]
     offset = index*count
-    rest = faces[np.all(faces >= offset, axis=1)]-offset+count
-    return np.vstack([ring, vertices[offset:]]), np.vstack([start_faces, rest])
+    # 艉封板加密点追加在顶点数组末尾，按位置排除，保留原艏部索引顺序。
+    keep = np.arange(len(vertices)) >= offset
+    keep &= vertices[:, 0] >= xs[index]-1e-9
+    rest = faces[np.all(keep[faces], axis=1)]
+    remap = np.cumsum(keep)+count-1
+    return np.vstack([ring, vertices[keep]]), np.vstack([start_faces, remap[rest]])

@@ -3,7 +3,7 @@ import html
 from pathlib import Path
 from fsgy_surf.io.files import save_json, write_csv
 from fsgy_surf.reporting.html import table, chart, deadweight_balance_note
-from report_layout import DIMENSIONS, document, relative_url
+from report_layout import DIMENSIONS, model_section, document, relative_url
 from report_overview import overview, details, measurements, drawing_links, STYLE
 from intact_report import summary_table, weather_summary, SIDE
 from technical_specification import technical_sections
@@ -47,12 +47,13 @@ def run(ctx):
             body += table([{'参数': label, '母型 / m': data['dimensions'].get(key)}
                            for key, label in DIMENSIONS])
         elif stage == 2:
-            from principal_design import summary
+            from principal_design import screening_table, summary
             if data['rows']:
-                body += table([{'方案':r['code'], '垂线间长 / m':r['dimensions'].get('lbp_m'),
-                                '型宽 / m':r['dimensions'].get('beam_m'), '空船 / t':r.get('lightweight_t'),
-                                '夏季吃水 / m':r.get('summer_draft_m'), '概算 / 万元':r.get('cost_10k'),
-                                '初筛':'、'.join(r['issues']) or '通过已算项'} for r in data['rows']])
+                rows = [{'方案':r['code'], '垂线间长 / m':r['dimensions'].get('lbp_m'),
+                         '型宽 / m':r['dimensions'].get('beam_m'), '空船 / t':r.get('lightweight_t'),
+                         '夏季吃水 / m':r.get('summer_draft_m'), '概算 / 万元':r.get('cost_10k')}
+                        for r in data['rows']]
+                body += screening_table(rows, data['rows'])
             body += details('计算依据、完整比选与迭代过程', summary(data))
             actions.append((relative_url(ctx.output(2)/'principal_design.html',out), '主尺度方案比较'))
         elif stage == 3:
@@ -61,8 +62,7 @@ def run(ctx):
                             '横向重心 / m':y, '垂向重心 / m':z}])
             body += f'<p class="note">主船体采用虚拟甲板封闭，模型划分为 {len(spaces)} 个空间。结构重量仅计船壳与主要隔板。</p>' 
             if viewer and viewer.is_file():
-                body += (f'<iframe class="model" src="{relative_url(viewer, out)}" '
-                         'title="三维船体与空间分舱" loading="lazy"></iframe>')
+                body += model_section(relative_url(viewer, out), data)
         elif stage == 4:
             arrays = ctx.arrays(data['arrays_file'])
             body += chart('邦戎曲线', [(f'纵坐标 {x:.3f} m', arrays['draft_m'], areas)
@@ -103,6 +103,13 @@ def run(ctx):
             body += measurements([dict(case_id=names[c['case_id']], **c['calculated']['total']) for c in data['cases']],
                 [('case_id','工况'),('mass_t','总重量 / t'),('LCG_m','纵向重心 / m'),('TCG_m','横向重心 / m'),
                  ('KG_m','垂向重心 / m'),('FSM_tm','自由液面力矩 / t·m')])
+            if groups := data.get('lightship_groups'):
+                labels = {'steel':'钢料', 'machinery':'机电', 'outfit':'舾装'}
+                body += '<h3>空船分组重量与重心</h3>'+table([{'工况':names[v['case_id']],
+                         '分组':labels.get(v['group'],v['group']), '质量 / t':v['mass_t'],
+                         'LCG / m':v['LCG_m'], 'TCG / m':v['TCG_m'], 'KG / m':v['KG_m'],
+                         '纵向力矩 / t·m':v['longitudinal_moment_tm'], '垂向力矩 / t·m':v['vertical_moment_tm']}
+                        for v in groups])
         elif stage == 8:
             if data.get('loading_summary'):
                 body += table([{'工况': row.get('description') or row['case_id'], '载荷 / t': row['deadweight_t'],
@@ -163,9 +170,10 @@ def run(ctx):
             report = Path(data['report_file'])
             eedi, cost = data['eedi'], data['cost']
             body += f'<p><a href="{relative_url(report, out)}">查看能效设计指数（EEDI）计算和建造概算</a></p>'
+            body += '<p class="note">EEDI 仅用于计算和比较，不参与设计校核、方案筛选或寻优排序。</p>'
             body += table([{'EEDI 达到值 / g CO₂/(t·海里)': eedi['attained_g_t_nm'],
                             '第三阶段限值 / g CO₂/(t·海里)': eedi['required_g_t_nm'],
-                            '第三阶段比较': '满足' if eedi['meets_required'] else '超限',
+                            '相对限值偏差 / %': eedi['excess_percent'],
                             'EEDI 吃水依据': eedi['draft_basis'],
                             '建造概算 / 万元': cost['total_CNY']/10000,
                             '价格依据': cost['price_basis']}])

@@ -115,12 +115,19 @@ def run(ctx):
         artifact_files=artifact_files, **details)
     cards = ''.join(f'<section><h3>{item["title"]}</h3><p><a href="{Path(item["dxf"]).name}">下载 DXF</a> · '
                     f'<a href="{Path(item["svg"]).name}">打开 SVG</a></p>'
+                    f'<button type="button" class="inspect">放大与图层</button>'
                     f'<img loading="lazy" class="drawing" src="{Path(item["svg"]).name}" alt="{item["title"]}"></section>' for item in files)
     links = [('drawings.json', '图纸参数'), ('principal_particulars.csv', '主参数核对CSV')]
     if details['offsets_file']:
         links.append(('offsets.csv', '型值表CSV'))
     if details['section_points_file']:
         links.extend([('stations.csv', '站位表'), ('section_points.csv', '目标横剖型值')])
+    check_note = ''
+    if details.get('intersections_file'):
+        links.append(('line_intersections.csv', '三视图交点核对'))
+        check_note = (f'<p class="note">型线取自 {details["line_faces"]:,} 个三角面。'
+                      f'三视图核对 {details["intersection_count"]} 个交点，'
+                      f'最大投影偏差 {details["max_gap_mm"]:.4g} mm。</p>')
     if details['capacity_plan_file']:
         links.append(('capacity_plan.csv', '舱容数据CSV'))
     if details.get('arrangement_file'):
@@ -135,10 +142,66 @@ def run(ctx):
             f'<p>{scope} 母型模板中的纵骨、开孔、梁拱及围板为参考图示，不计入计算模型。</p>'
             '<p>图纸采用 CAD 深色背景配色。中文显示为轮廓，原文保留在关闭的 TEXT_EDITABLE 图层。'
             '在 CAD 中打开 DXF 后可另存为 DWG。</p>'
-            '<h3>设计输入与复算</h3><p>性能参数按结构吃水核对，空船重量取本次采用值。</p>'
+            + check_note + '<h3>设计输入与复算</h3><p>性能参数按结构吃水核对，空船重量取本次采用值。</p>'
             + deadweight_balance_note(ctx.principal_particulars) + comparison + cards)
-    page = document(name, '设计图纸', {13: body}, geometry['dimensions'], links)
+    page = document(name, '设计图纸', {13: body + VIEWER}, geometry['dimensions'], links,
+                    extra_style=VIEWER_STYLE)
     index_file.write_text(page, encoding='utf-8')
     save_json(metadata_file, result)
     print(f'Design drawings: {index_file}', flush=True)
     return result
+
+
+VIEWER_STYLE = """
+.inspect, .sheet-tools button { border:1px solid var(--line); background:var(--panel); color:var(--accent);
+  padding:.35rem .7rem; border-radius:.3rem; cursor:pointer; font:inherit; font-size:.875rem; }
+.inspect { margin:0 0 .65rem 1rem; }
+#sheet { padding:0; border:1px solid var(--line); color:var(--ink); background:var(--paper);
+  width:96vw; height:94dvh; max-width:98vw; max-height:98dvh; }
+#sheet[open] { display:flex; flex-direction:column; }
+#sheet::backdrop { background:#071c2de0; }
+.sheet-tools { display:flex; flex-wrap:wrap; align-items:center; padding:.6rem; gap:.6rem; font-size:.875rem; }
+.sheet-tools input { accent-color:var(--accent); }
+#sheet iframe { flex:1; border:0; width:100%; min-height:0; background:#10141c; }
+#sheet-close { margin-left:auto; }
+@media print { .inspect, #sheet[open] { display:none; } }
+"""
+
+VIEWER = """
+<dialog id="sheet" aria-labelledby="sheet-title">
+<div class="sheet-tools">
+<strong id="sheet-title"></strong>
+<button type="button" data-action="in">放大</button>
+<button type="button" data-action="out">缩小</button>
+<button type="button" data-action="reset">复位</button>
+<label><input type="checkbox" value="GRID" checked>网格</label>
+<label><input type="checkbox" value="TEXT" checked>文字</label>
+<label><input type="checkbox" value="DIMENSIONS" checked>尺寸</label>
+<label><input type="checkbox" value="ST_" checked>横剖线</label>
+<label><input type="checkbox" value="WL_" checked>水线</label>
+<label><input type="checkbox" value="BT_" checked>纵剖线</label>
+<button type="button" id="sheet-close">关闭</button></div>
+<iframe title="图纸放大查看"></iframe></dialog>
+<script>
+const sheet = document.getElementById('sheet');
+const frame = sheet.querySelector('iframe');
+for (const button of document.querySelectorAll('.inspect')) {
+  button.onclick = () => {
+    const image = button.nextElementSibling;
+    document.getElementById('sheet-title').textContent = image.alt;
+    for (const item of sheet.querySelectorAll('input')) {
+      item.checked = true;
+      item.parentElement.hidden = item.value.endsWith('_') && image.alt!=='型线图';
+    }
+    frame.src = image.src;
+    sheet.showModal();
+  };
+}
+for (const button of sheet.querySelectorAll('[data-action]')) {
+  button.onclick = () => frame.contentWindow.postMessage({drawing:button.dataset.action}, '*');
+}
+sheet.onchange = e => frame.contentWindow.postMessage({drawing:e.target.value,visible:e.target.checked}, '*');
+document.getElementById('sheet-close').onclick = () => sheet.close();
+sheet.onclose = () => frame.removeAttribute('src');
+</script>
+"""

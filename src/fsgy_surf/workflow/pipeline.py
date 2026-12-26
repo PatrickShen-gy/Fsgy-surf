@@ -2,6 +2,7 @@
 from pathlib import Path
 from importlib import import_module
 import time
+from shutil import copyfile
 import numpy as np
 from fsgy_surf import SOURCE, STAGE_DIRS
 from fsgy_surf.config.case import TASKS, case_directory, load_case
@@ -20,8 +21,9 @@ DEPENDENCIES = {1: [], 2: [1], 3: [2], 4: [3], 5: [3], 6: [3], 7: [6],
                 8: [7], 9: [8], 10: [9], 11: [8], 12: [8], 13: [3], 14: [5, 8],
                 15: [14], 16: []}
 CONFIG_KEYS = {
-    1: ['mother_ship'], 2: ['name', 'design', 'mesh', 'environment', 'compartments', 'powering', 'design_assessment', 'hydrostatics'],
-    3: ['design', 'mesh', 'compartments'],
+    1: ['mother_ship'], 2: ['name', 'design', 'mesh', 'environment', 'loading', 'compartments', 'powering', 'design_assessment', 'hydrostatics',
+        'capacity', 'stability', 'criteria', 'longitudinal', 'hold_loads', 'drawings', 'tasks'],
+    3: ['design', 'mesh', 'compartments', 'environment'],
     4: ['bonjean'], 5: ['hydrostatics', 'environment', 'design'],
     6: ['capacity', 'environment'],
     7: ['loading', 'environment', 'design'], 8: ['environment', 'design'], 9: ['stability', 'environment'],
@@ -33,7 +35,7 @@ CONFIG_KEYS = {
 }
 # Some stages use a numerical class from another stage without needing its output table.
 # Track those code dependencies separately from the calculation/data dependencies.
-CODE_DEPENDENCIES = {2: [3, 5, 16, 14, 15], 3: [4], 5: [4], 6: [5], 8: [5], 9: [5], 10: [16, 13], 11: [4], 13: [5, 16], 14: [16],
+CODE_DEPENDENCIES = {2: [3, 5, 6, 7, 8, 9, 10, 11, 12, 16, 14, 15], 3: [4, 5, 9], 5: [4], 6: [5], 8: [5], 9: [5], 10: [16, 13], 11: [4], 13: [5, 16], 14: [16],
                      15: [14]}
 POWERING_CASE_KEYS = ('ballast_case_id', 'voyage_departure_case_id', 'voyage_arrival_case_id')
 POWERING_TASKS = ('powering', 'design_assessment')
@@ -48,7 +50,7 @@ def code_files(number):
                 include(dependency)
     include(number)
     files = [p for n in stages for folder in SOURCE.glob(f'{n:02d}_*')
-             for p in folder.iterdir() if (n != 16 or number == 16 or p.name in ('report_layout.py', 'freeboard.py'))
+             for p in folder.iterdir() if (n != 16 or number == 16 or p.name in ('report_layout.py', 'freeboard.py', 'course_review.py'))
              and p.suffix in ('.py', '.html', '.json')]
     if number == 13:
         files.extend(p for root in SOURCE.glob('13_*/templates') for p in root.rglob('*')
@@ -59,6 +61,7 @@ def code_files(number):
 class Context:
     def __init__(self, config, config_path):
         config_path = Path(config_path).resolve()
+        self.force = False
         self.config = config
         self.config_path = config_path
         self.case_dir = config_path.parent
@@ -224,7 +227,7 @@ def run_stages(ctx, selected, config, config_path, force):
             folder = ctx.result_root/STAGE_DIRS[n]
             if folder.is_dir() and n not in ctx.data:
                 folder.rename(history/folder.name)
-        combined = ctx.result_root/'report_01_06.html'
+        combined = ctx.result_root/STAGE_DIRS[16]/'report_01_06.html'
         if combined.exists():
             combined.rename(history/combined.name)
         save_json(record, dict(status='failed', stages=ctx.run_records, error=str(error),
@@ -233,7 +236,10 @@ def run_stages(ctx, selected, config, config_path, force):
 
 
 def compute_stages(ctx, selected, config, config_path, force):
+    ctx.force = force
     signatures = {}
+    calculation = {1: fingerprint(ctx.data[1])} if 1 in ctx.data else {}
+    winner = None
     common = fingerprint({str(p.relative_to(SOURCE)): digest(p)
                           for p in sorted((SOURCE / 'fsgy_surf').rglob('*.py'))})
     for number in selected:
@@ -243,10 +249,9 @@ def compute_stages(ctx, selected, config, config_path, force):
                               location=[str(ctx.cache_root), str(ctx.result_root)],
                               code={str(p.relative_to(SOURCE)): digest(p) for p in files},
                               config={k: config.get(k) for k in CONFIG_KEYS[number]},
-                              dependencies={str(n): signatures[n] for n in DEPENDENCIES[number]})
+                              dependencies={str(n): calculation[n] for n in ([1] if number == 3 else DEPENDENCIES[number])})
         if number == 3:
             # 仅在采用的尺度或实际分舱变化时重新建模。
-            signature_data['dependencies'] = {'1': signatures[1]}
             signature_data['config']['design'] = {
                 key: config['design'].get(key) for key in ('method', 'target_dimensions')}
         elif number in (5, 13):
@@ -260,6 +265,7 @@ def compute_stages(ctx, selected, config, config_path, force):
                                          in config['mother_ship']['drawings'].items()}
         if number == 16:
             signature_data['dependencies'] = dict(signatures)
+        calculation[number] = fingerprint({k:v for k,v in signature_data.items() if k!='location'})
         signature = fingerprint(signature_data)
         manifest_path = ctx.cache(number) / 'stage.json'
         old = read_json(manifest_path) if manifest_path.exists() else {}
@@ -271,18 +277,42 @@ def compute_stages(ctx, selected, config, config_path, force):
         if reusable:
             payload = old['data']
         else:
-            payload = module.run(ctx)
+            # 这些阶段的输出没有绝对路径，可直接复用入选方案的浮态、稳性与载荷。
+            payload = None
+            if winner and number in (8,9,11,12):
+                manifest = winner/'cache'/f'{number:02d}'/'stage.json'
+                if manifest.is_file():
+                    cached = read_json(manifest)
+                    if cached.get('calculation') == calculation[number]:
+                        source = winner/'results'/STAGE_DIRS[number]
+                        files = {Path(k):v for k,v in cached['artifacts'].items()}
+                        destinations = {source:ctx.output(number), manifest.parent:ctx.cache(number)}
+                        if files and all(f.parent in destinations and f.is_file() and digest(f)==v
+                                         for f,v in files.items()):
+                            for f in files:
+                                copyfile(f, destinations[f.parent]/f.name)
+                            payload = cached['data']
+                            reusable = True
+                            print(f'[{number:02d}] 已复用入选方案复核结果', flush=True)
+            if payload is None:
+                payload = module.run(ctx)
             if number == 13:
                 produced = [Path(path) for path in payload['artifact_files']]
             else:
                 produced = [p for folder in (ctx.cache(number), ctx.output(number))
-                            for p in folder.rglob('*') if p.is_file() and p != manifest_path]
-            save_json(manifest_path, dict(signature=signature, data=payload,
+                            for p in folder.rglob('*') if p.is_file() and p != manifest_path
+                            # 01—06 报告由 main.py 在各阶段结束后独立生成。
+                            and not (number == 16 and p.name == 'report_01_06.html')]
+            save_json(manifest_path, dict(signature=signature, calculation=calculation[number], data=payload,
                                          artifacts={str(p): digest(p) for p in produced}))
         signatures[number] = signature
         ctx.data[number] = payload
+        if number == 1:
+            calculation[1] = fingerprint(payload)
         if number == 2:
             module.apply_design(config, payload)
+            if payload.get('reviews') and payload['chosen']:
+                winner = ctx.cache_root/'candidates'/fingerprint(payload['chosen']['dimensions'])[:16]
         ctx.run_records.append(dict(stage=number, reused=reusable,
                                     elapsed_seconds=round(time.perf_counter() - started, 3)))
     save_json(ctx.result_root / 'run.json', dict(status='success', name=config.get('name', config_path.parent.name),

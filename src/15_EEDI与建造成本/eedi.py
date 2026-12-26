@@ -25,6 +25,12 @@ def summer_condition(ctx, settings):
             raise ValueError('EEDI 夏季载重线吃水超过结构吃水。')
         point = ctx.hydro().evaluate(draft)
         draft_basis = '算例指定的夏季载重线吃水'
+    elif ctx.config['design'].get('sizing',{}).get('centimetre_design') and density_ratio == 1.:
+        draft = hydro['principal_particulars']['deadweight_balance']['summer_draft_m']
+        if draft is None or draft > scantling['draft_m']:
+            raise ValueError('拟定夏季吃水超出结构吃水范围')
+        point = ctx.hydro().evaluate(draft)
+        draft_basis = '采用厘米取值后的拟定夏季载重线，重新计算容量和航速'
     else:
         target = ctx.config['design'].get('target_deadweight_t')
         if target is None:
@@ -65,7 +71,7 @@ def calculate_index(capacity, speed, co2_rate, cargo_volume, fi):
                 dwt_to_cargo_volume_t_m3=ratio, fi=fi, fc=fc,
                 margin_g_t_nm=required - attained,
                 excess_percent=100 * (attained / required - 1.),
-                meets_required=attained <= required)
+                usage='comparison_only')
 
 
 def calculate_eedi(ctx, settings, engine, selected_propeller, holds):

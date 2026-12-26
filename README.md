@@ -6,7 +6,7 @@ Fsgy-surf 根据母型 DXF 和目标主尺度生成设计船型，计算邦戎�
 
 在 Windows 上从本目录运行。已用 Python 3.13、MiKTeX 和 AutoCAD 2023 完成 C 组全流程。首次运行后，程序会在算例目录下生成 results 文件夹。
 
-- 完整运行 C 组算例后，`cases/34000dwt/results/交付成果/` 中包含技术规格书、三张 DWG 及配套 DXF、四本计算书。
+- 完整运行 C 组算例后，`cases/34000dwt/results/交付成果/` 中包含技术规格书、三张 DWG 及配套的 DXF 和 SVG、四本计算书。
 - [操作指南](docs/userguide.md)介绍输出环境、工作台和复算方法。[配置说明](docs/case_format.md)列出可修改字段。
 - 打开 `cases/34000dwt/results/16_综合报告/report.html` 可查看六个工况和全船校核。EEDI 单列比较，超限不影响课程设计判定。
 
@@ -25,6 +25,10 @@ python -m pip install -r requirements.txt
 | `section.dxf` | 典型横剖面图 |
 
 使用其他图纸时，在 `mother_ship.drawings` 中填写路径。当前适配器 `mother_ship_offsets_v1` 按配套母型的型值表和布置图布局读取数据。
+
+### 网格、船型变形与图纸
+
+工作台的「高级设置」提供双向自适应放样、四级收敛分析及前后体移站。图纸索引支持缩放和分层查看。参数与结果见[网格与型线使用说明](docs/mesh_lines.md)。
 
 ### 浏览器工作台
 
@@ -61,7 +65,7 @@ python main.py --case 34000dwt --tasks design_assessment report
 | `results/02_主尺度确定与方案比较/principal_design.html` | 主尺度确定与方案比较，明细见同目录 comparison.csv 和 iterations.csv |
 | `results/03_母型计算几何重建/bulbous_bow.json` | 母型和设计船球鼻艏系数、适用区域及母型拟合误差 |
 | `results/05_静水力计算/principal_particulars.csv` | 主尺度、目标载重平浮吃水及结构吃水下的载重余量 |
-| `results/report_01_06.html` | 母型输入、三维分舱、邦戎曲线、静水力和舱容 |
+| `results/16_综合报告/report_01_06.html` | 母型输入、三维分舱、邦戎曲线、静水力和舱容 |
 | `results/10_风压进水角与稳性限值/intact_stability.html` | 左右舷完整稳性、进水角、风浪衡准和基本 KG 限值 |
 | `results/13_设计图纸输出/index.html` | 图纸预览及 DXF 下载 |
 | `results/14_机桨匹配与续航/performance.html` | 阻力、机桨匹配、主机选型及满载续航 |
